@@ -4,7 +4,15 @@ import useProfileStore from '@/stores/profileStore';
 import { storeToRefs } from 'pinia';
 
 const profileStore = useProfileStore();
-const { isAuthenticated, userName } = storeToRefs(profileStore);
+const {
+  isAuthenticated,
+  userName,
+  isSuperuser,
+  userRole,
+  hasOtpSetup,
+  otpActive,
+  otpExpiresIn,
+} = storeToRefs(profileStore);
 
 const links = [
   { to: '/classrooms', label: 'Кабинеты', icon: 'bi-door-open' },
@@ -17,7 +25,7 @@ const links = [
   { to: '/workloads', label: 'Нагрузки', icon: 'bi-list-check' },
   { to: '/lessons', label: 'Расписание', icon: 'bi-grid-3x3' },
   { to: '/profiles', label: 'Профили', icon: 'bi-person-circle' },
-  { to: '/totp', label: '2FA', icon: 'bi-shield-lock' },
+  { to: '/totp', label: '2FA', icon: 'bi-shield-lock', hideForRoles: [0, 3] },
   { to: '/admin/', label: 'Панель админа', icon: 'bi-person-fill-gear', external: true },
 ];
 
@@ -40,7 +48,12 @@ async function onLogoutButtonClick() {
         class="nav flex-column flex-grow-1"
         style="overflow-y: auto; min-height: 0;"
       >
-        <li v-for="link in links" :key="link.to" class="nav-item">
+        <li
+          v-for="link in links"
+          :key="link.to"
+          v-show="!link.hideForRoles || !link.hideForRoles.includes(userRole)"
+          class="nav-item"
+        >
           <a
             v-if="link.external"
             :href="link.to"
@@ -58,6 +71,29 @@ async function onLogoutButtonClick() {
       <hr class="text-white-50 mt-3" />
 
       <div class="mt-1">
+        <div
+          v-if="isAuthenticated && !isSuperuser && userRole !== 0 && userRole !== 3"
+          class="text-nowrap small mb-2"
+        >
+          <span v-if="hasOtpSetup && otpActive" class="text-success">
+            <i class="bi bi-shield-lock-fill me-1"></i>
+            {{ Math.floor(otpExpiresIn / 60) }}:{{ String(otpExpiresIn % 60).padStart(2, '0') }}
+            <button
+              @click="profileStore.logoutOtp()"
+              class="btn btn-sm btn-link text-success p-0 ms-1"
+              title="Завершить сессию 2FA"
+              type="button"
+            >
+              <i class="bi bi-shield-x"></i>
+            </button>
+          </span>
+          <span v-else-if="hasOtpSetup" class="text-warning">
+            <i class="bi bi-shield-lock me-1"></i>
+          </span>
+          <span v-else class="text-danger">
+            <i class="bi bi-shield-exclamation me-1"></i>
+          </span>
+        </div>
         <div v-if="isAuthenticated" class="d-flex flex-column gap-2">
           <div class="text-white-50 small text-truncate">
             <i class="bi bi-person-circle me-1"></i> {{ userName }}

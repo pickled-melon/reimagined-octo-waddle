@@ -177,7 +177,7 @@ class Workload(models.Model):
     hours_count = models.PositiveSmallIntegerField(verbose_name="Количество часов")
     study_group = models.ForeignKey(StudyGroup, on_delete=models.CASCADE, related_name='workloads', verbose_name="Учебная группа")
     teacher = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='workloads', verbose_name="Учитель")
-    subject = models.ForeignKey(Subject, on_delete=models.CASCADE, related_name='workloads', verbose_name="Дисциплина")
+    subject = models.ForeignKey(Subject, on_delete=models.PROTECT, related_name='workloads', verbose_name="Дисциплина")
 
     class Meta:
         verbose_name = "Нагрузка"

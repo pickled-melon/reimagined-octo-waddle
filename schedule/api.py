@@ -3,7 +3,7 @@ import time
 import pyotp
 from rest_framework import mixins, viewsets, serializers
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from django.contrib.auth.models import User
@@ -11,6 +11,7 @@ from django.contrib.auth import logout as django_logout
 from django.contrib.auth import login as django_login
 from django.contrib.auth import authenticate
 from django.db.models import Avg, Count, Max, Min, Q, Sum
+from django.db.models.deletion import ProtectedError
 from io import BytesIO
 from django.http import FileResponse
 from django.utils import timezone
@@ -88,7 +89,15 @@ class RolePermissionMixin:
             raise PermissionDenied('Недостаточно прав для удаления')
         if not TotpRequired().has_permission(self.request, self):
             raise PermissionDenied('Требуется подтверждение через 2FA')
-        instance.delete()
+        try:
+            instance.delete()
+        except ProtectedError as e:
+            protected_objects = list(e.protected_objects)[:3]
+            names = ', '.join(str(obj) for obj in protected_objects)
+            more = f' и ещё {len(e.protected_objects) - 3}' if len(e.protected_objects) > 3 else ''
+            raise ValidationError({
+                'detail': f'Нельзя удалить: объект используется в {len(e.protected_objects)} записях ({names}{more}). Сначала удалите связанные записи.'
+            })
 
 
 class ProfileViewSet(
@@ -127,11 +136,19 @@ class ProfileViewSet(
         data = {'is_authenticated': self.request.user.is_authenticated}
         if self.request.user.is_authenticated:
             profile = getattr(self.request.user, 'profile', None)
+            totp_remaining = 0
+            if self.request.session.get('totp_activated'):
+                totp_remaining = max(
+                    0,
+                    self.request.session.get('totp_timeout', 0) - int(time.time())
+                )
             data.update({
                 "username": self.request.user.username,
                 "id": self.request.user.id,
                 "role": profile.role if profile else 0,
                 "is_superuser": self.request.user.is_superuser,
+                "has_totp_setup": bool(profile.totp_key) if profile else False,
+                "totp_remaining": totp_remaining,
             })
         return Response(data=data)
 
@@ -198,6 +215,12 @@ class ProfileViewSet(
 
         request.session["totp_activated"] = False
         return Response({'status': 'restricted'})
+
+    @action(detail=False, url_path="logout-totp", methods=['POST'], permission_classes=[IsAuthenticated])
+    def logout_totp(self, request, *args, **kwargs):
+        request.session.pop('totp_activated', None)
+        request.session.pop('totp_timeout', None)
+        return Response({'status': 'ok'})
 
 
 class ClassroomViewSet(RolePermissionMixin, viewsets.ModelViewSet):

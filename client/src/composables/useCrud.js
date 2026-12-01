@@ -1,5 +1,6 @@
 import { ref, watch, provide, computed } from 'vue';
 import axios from 'axios';
+import { useRouter } from 'vue-router';
 import useProfileStore from '@/stores/profileStore';
 import { storeToRefs } from 'pinia';
 
@@ -7,6 +8,7 @@ export const crudLoadingKey = Symbol('crudLoading');
 export const crudSearchKey = Symbol('crudSearch');
 
 export function useCrud(apiUrl) {
+  const router = useRouter();
   const profileStore = useProfileStore();
   const { isSuperuser, userRole } = storeToRefs(profileStore);
   const canManage = computed(() =>
@@ -91,7 +93,14 @@ export function useCrud(apiUrl) {
 
   async function onRemove(id, confirmMessage) {
     if (!confirm(confirmMessage)) return;
-    await axios.delete(`${apiUrl}${id}/`);
+    if (!profileStore.checkOtpBeforeAction(router)) return;
+    try {
+      await axios.delete(`${apiUrl}${id}/`);
+    } catch (error) {
+      const detail = error.response?.data?.detail || error.response?.data?.non_field_errors?.[0] || 'Ошибка удаления';
+      if (detail !== 'Требуется подтверждение через 2FA') alert(detail);
+      return;
+    }
     const targetPage = items.value.length === 1 && currentPage.value > 1
       ? currentPage.value - 1
       : currentPage.value;
