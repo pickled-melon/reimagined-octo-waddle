@@ -1,6 +1,7 @@
 import LoginPage from '@/pages/LoginPage.vue'
 import RegisterPage from '@/pages/RegisterPage.vue'
 import MainPage from '@/pages/MainPage.vue'
+import TOTPPage from '@/pages/TOTPPage.vue'
 import useProfileStore from '@/stores/profileStore'
 import { createRouter, createWebHistory } from 'vue-router'
 
@@ -22,6 +23,7 @@ const router = createRouter({
     { path: '/user-subjects', component: () => import('@/views/UserSubjectsView.vue') },
     { path: '/difficulties', component: () => import('@/views/DifficultiesView.vue') },
     { path: '/profiles', component: () => import('@/views/ProfilesView.vue') },
+    { path: '/totp', component: TOTPPage },
   ],
 })
 

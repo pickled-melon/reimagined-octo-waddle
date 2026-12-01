@@ -1,6 +1,10 @@
+import time
+
+import pyotp
 from rest_framework import mixins, viewsets, serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from django.contrib.auth.models import User
 from django.contrib.auth import logout as django_logout
@@ -15,6 +19,7 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from schedule.models import *
+from schedule.permissions import TotpRequired
 from schedule.serializers import *
 
 
@@ -67,16 +72,22 @@ class RolePermissionMixin:
     def perform_create(self, serializer):
         if not self.is_privileged(self.request):
             raise PermissionDenied('Недостаточно прав для создания')
+        if not TotpRequired().has_permission(self.request, self):
+            raise PermissionDenied('Требуется подтверждение через 2FA')
         serializer.save()
 
     def perform_update(self, serializer):
         if not self.is_privileged(self.request):
             raise PermissionDenied('Недостаточно прав для изменения')
+        if not TotpRequired().has_permission(self.request, self):
+            raise PermissionDenied('Требуется подтверждение через 2FA')
         serializer.save()
 
     def perform_destroy(self, instance):
         if not self.is_privileged(self.request):
             raise PermissionDenied('Недостаточно прав для удаления')
+        if not TotpRequired().has_permission(self.request, self):
+            raise PermissionDenied('Требуется подтверждение через 2FA')
         instance.delete()
 
 
@@ -158,6 +169,35 @@ class ProfileViewSet(
             'profile__patronymic_name'
         ).order_by('last_name', 'first_name', 'profile__patronymic_name', 'id')
         return Response(users)
+
+    @action(detail=False, url_path="refresh-totp", methods=['POST'], permission_classes=[IsAuthenticated])
+    def refresh_totp(self, request, *args, **kwargs):
+        random_str = pyotp.random_base32()
+        request.user.profile.totp_key = random_str
+        request.user.profile.save()
+        k = pyotp.totp.TOTP(request.user.profile.totp_key)
+        url = k.provisioning_uri(name=request.user.username, issuer_name="Школьное расписание")
+        return Response({"url": url})
+
+    @action(detail=False, url_path="validate-totp", methods=["POST"], permission_classes=[IsAuthenticated])
+    def validate_totp(self, request, *args, **kwargs):
+        class InnerSerializer(serializers.Serializer):
+            key = serializers.CharField()
+
+        serializer = InnerSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        if not request.user.profile.totp_key:
+            return Response({'error': 'Сначала сгенерируйте код'}, status=400)
+
+        k = pyotp.totp.TOTP(request.user.profile.totp_key)
+        if k.verify(serializer.validated_data['key'], valid_window=0):
+            request.session["totp_activated"] = True
+            request.session['totp_timeout'] = int(time.time()) + 600
+            return Response({'status': 'ok'})
+
+        request.session["totp_activated"] = False
+        return Response({'status': 'restricted'})
 
 
 class ClassroomViewSet(RolePermissionMixin, viewsets.ModelViewSet):
@@ -487,6 +527,8 @@ class WorkloadViewSet(RolePermissionMixin, viewsets.ModelViewSet):
     def export(self, request):
         if not self.is_privileged(request):
             raise PermissionDenied('Недостаточно прав для экспорта')
+        if not TotpRequired().has_permission(request, self):
+            raise PermissionDenied('Требуется подтверждение через 2FA')
         qs = self.get_queryset().select_related(
             'study_group',
             'teacher__profile',
@@ -578,6 +620,8 @@ class LessonViewSet(RolePermissionMixin, viewsets.ModelViewSet):
     def export(self, request):
         if not self.is_privileged(request):
             raise PermissionDenied('Недостаточно прав для экспорта')
+        if not TotpRequired().has_permission(request, self):
+            raise PermissionDenied('Требуется подтверждение через 2FA')
         qs = self.get_queryset().select_related(
             'workload__study_group',
             'workload__subject',

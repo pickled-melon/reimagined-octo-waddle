@@ -17,6 +17,7 @@ const links = [
   { to: '/workloads', label: 'Нагрузки', icon: 'bi-list-check' },
   { to: '/lessons', label: 'Расписание', icon: 'bi-grid-3x3' },
   { to: '/profiles', label: 'Профили', icon: 'bi-person-circle' },
+  { to: '/totp', label: '2FA', icon: 'bi-shield-lock' },
   { to: '/admin/', label: 'Панель админа', icon: 'bi-person-fill-gear', external: true },
 ];
 
