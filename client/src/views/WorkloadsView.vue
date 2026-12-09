@@ -12,7 +12,7 @@ onBeforeMount(() => {
 });
 
 const {
-  items, totalCount, currentPage, pageSize, stats, filters, search,
+  items, totalCount, currentPage, pageSize, stats, filters,
   users, selectedUserId, isSuperuser, fetchUsers, fetchData, fetchStats, onRemove
 } = useCrud('/api/workloads/');
 
@@ -30,8 +30,6 @@ const exportUrl = computed(() => {
       params.append(key, value);
     }
   });
-
-  if (search.value) params.append('search', search.value);
 
   if (selectedUserId.value) params.append('user', selectedUserId.value);
 

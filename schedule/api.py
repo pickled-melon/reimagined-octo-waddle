@@ -4,7 +4,6 @@ import pyotp
 from rest_framework import mixins, viewsets, serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
-from rest_framework.filters import SearchFilter
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -91,8 +90,6 @@ class ProfileViewSet(
         'user__last_name', 'user__first_name', 'patronymic_name', 'id'
     )
     serializer_class = ProfileSerializer
-    filter_backends = [SearchFilter]
-    search_fields = ['user__last_name', 'user__first_name', 'patronymic_name', 'user__username']
 
     def get_permissions(self):
         if self.action == 'login':
@@ -128,7 +125,7 @@ class ProfileViewSet(
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
-        stats = self.filter_queryset(self.get_queryset()).aggregate(count=Count("*"))
+        stats = self.get_queryset().aggregate(count=Count("*"))
         serializer = StatsSerializer(instance=stats)
 
         return Response(serializer.data)
@@ -220,8 +217,6 @@ class ProfileViewSet(
 class ClassroomViewSet(BaseScheduleViewSet):
     queryset = Classroom.objects.all().order_by('id')
     serializer_class = ClassroomSerializer
-    filter_backends = [SearchFilter]
-    search_fields = ['number']
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -256,7 +251,7 @@ class ClassroomViewSet(BaseScheduleViewSet):
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
-        stats = self.filter_queryset(self.get_queryset()).aggregate(
+        stats = self.get_queryset().aggregate(
             count=Count("id"),
             avg=Avg("capacity"),
             max=Max("capacity"),
@@ -269,8 +264,6 @@ class ClassroomViewSet(BaseScheduleViewSet):
 class SubjectViewSet(BaseScheduleViewSet):
     queryset = Subject.objects.prefetch_related('classrooms', 'groups', 'pictures').all().order_by('id')
     serializer_class = SubjectSerializer
-    filter_backends = [SearchFilter]
-    search_fields = ['title']
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -291,7 +284,7 @@ class SubjectViewSet(BaseScheduleViewSet):
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
-        qs = self.filter_queryset(self.get_queryset())
+        qs = self.get_queryset()
         total = qs.count()
 
         extra = qs.filter(type='extracurricular').count()
@@ -313,7 +306,6 @@ class SubjectViewSet(BaseScheduleViewSet):
 class SubjectPictureViewSet(BaseScheduleViewSet):
     queryset = SubjectPicture.objects.select_related('subject').all().order_by('id')
     serializer_class = SubjectPictureSerializer
-    filter_backends = [SearchFilter]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -333,7 +325,7 @@ class SubjectPictureViewSet(BaseScheduleViewSet):
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
-        stats = self.filter_queryset(self.get_queryset()).aggregate(count=Count("*"))
+        stats = self.get_queryset().aggregate(count=Count("*"))
         serializer = StatsSerializer(instance=stats)
 
         return Response(serializer.data)
@@ -342,8 +334,6 @@ class SubjectPictureViewSet(BaseScheduleViewSet):
 class StudyYearViewSet(BaseScheduleViewSet):
     queryset = StudyYear.objects.all().order_by('id')
     serializer_class = StudyYearSerializer
-    filter_backends = [SearchFilter]
-    search_fields = ['year']
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -364,7 +354,7 @@ class StudyYearViewSet(BaseScheduleViewSet):
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
-        qs = self.filter_queryset(self.get_queryset())
+        qs = self.get_queryset()
         count = qs.count()
 
         total_groups = StudyGroup.objects.filter(study_year__in=qs, type='group').count()
@@ -384,8 +374,6 @@ class StudyYearViewSet(BaseScheduleViewSet):
 class BellScheduleViewSet(BaseScheduleViewSet):
     queryset = BellSchedule.objects.all().order_by('id')
     serializer_class = BellScheduleSerializer
-    filter_backends = [SearchFilter]
-    search_fields = ['lesson_number']
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -406,7 +394,7 @@ class BellScheduleViewSet(BaseScheduleViewSet):
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
-        qs = self.filter_queryset(self.get_queryset())
+        qs = self.get_queryset()
 
         count = qs.count()
         total_lessons = Lesson.objects.filter(bell_schedule__in=qs).count()
@@ -433,8 +421,6 @@ class BellScheduleViewSet(BaseScheduleViewSet):
 class UserSubjectViewSet(BaseScheduleViewSet):
     queryset = UserSubject.objects.select_related('user', 'subject').all().order_by('id')
     serializer_class = UserSubjectSerializer
-    filter_backends = [SearchFilter]
-    search_fields = ['user__last_name', 'subject__title']
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -455,7 +441,7 @@ class UserSubjectViewSet(BaseScheduleViewSet):
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
-        qs = self.filter_queryset(self.get_queryset())
+        qs = self.get_queryset()
 
         count = qs.count()
         teachers_count = qs.values('user').distinct().count()
@@ -474,8 +460,6 @@ class UserSubjectViewSet(BaseScheduleViewSet):
 class DifficultyViewSet(BaseScheduleViewSet):
     queryset = Difficulty.objects.select_related('study_year', 'subject').all().order_by('id')
     serializer_class = DifficultySerializer
-    filter_backends = [SearchFilter]
-    search_fields = ['subject__title', 'study_year__year']
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -495,7 +479,7 @@ class DifficultyViewSet(BaseScheduleViewSet):
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
-        qs = self.filter_queryset(self.get_queryset())
+        qs = self.get_queryset()
 
         stats = qs.aggregate(
             count=Count("*"),
@@ -513,8 +497,6 @@ class DifficultyViewSet(BaseScheduleViewSet):
 class StudyGroupViewSet(BaseScheduleViewSet):
     queryset = StudyGroup.objects.select_related('study_year', 'parent').all().order_by('id')
     serializer_class = StudyGroupSerializer
-    filter_backends = [SearchFilter]
-    search_fields = ['name', 'letter']
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -536,7 +518,7 @@ class StudyGroupViewSet(BaseScheduleViewSet):
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
-        stats = self.filter_queryset(self.get_queryset()).aggregate(
+        stats = self.get_queryset().aggregate(
             count=Count("id"),
             total_students=Sum("students_count"),
             avg_students=Avg("students_count"),
@@ -548,8 +530,6 @@ class StudyGroupViewSet(BaseScheduleViewSet):
 class WorkloadViewSet(BaseScheduleViewSet):
     queryset = Workload.objects.select_related('study_group', 'teacher', 'subject').all().order_by('id')
     serializer_class = WorkloadSerializer
-    filter_backends = [SearchFilter]
-    search_fields = ['teacher__last_name', 'subject__title', 'study_group__name']
     
     filter_params = {
         'teacher': 'teacher_id',
@@ -587,7 +567,7 @@ class WorkloadViewSet(BaseScheduleViewSet):
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
-        qs = self.filter_queryset(self.get_queryset())
+        qs = self.get_queryset()
         total_planned = qs.aggregate(total=Sum('hours_count'))['total'] or 0
         total_distributed = Lesson.objects.filter(workload__in=qs).count()
         
@@ -602,7 +582,7 @@ class WorkloadViewSet(BaseScheduleViewSet):
 
     @action(detail=False, methods=['get'])
     def export(self, request):
-        qs = self.filter_queryset(self.get_queryset()).select_related(
+        qs = self.get_queryset().select_related(
             'study_group',
             'teacher__profile',
             'subject',
@@ -655,7 +635,6 @@ class LessonViewSet(BaseScheduleViewSet):
     ).all().order_by('id')
 
     serializer_class = LessonSerializer
-    filter_backends = [SearchFilter]
 
     filter_params = {
         'week_day': 'week_day',
@@ -664,13 +643,6 @@ class LessonViewSet(BaseScheduleViewSet):
         'subject': 'workload__subject_id',
         'classroom': 'classroom_id',
     }
-
-    search_fields = [
-        'workload__teacher__last_name',
-        'workload__subject__title',
-        'classroom__number',
-        'workload__study_group__name'
-    ]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -701,7 +673,7 @@ class LessonViewSet(BaseScheduleViewSet):
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
-        qs = self.filter_queryset(self.get_queryset())
+        qs = self.get_queryset()
         total = qs.count()
         test_count = qs.filter(is_test=True).count()
         teacher_conflicts = qs.values('week_day', 'bell_schedule', 'workload__teacher').annotate(c=Count('id')).filter(c__gt=1).count()
@@ -718,7 +690,7 @@ class LessonViewSet(BaseScheduleViewSet):
 
     @action(detail=False, methods=['get'])
     def export(self, request):
-        qs = self.filter_queryset(self.get_queryset()).select_related(
+        qs = self.get_queryset().select_related(
             'workload__study_group',
             'workload__subject',
             'workload__teacher__profile',

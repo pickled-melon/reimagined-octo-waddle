@@ -5,7 +5,6 @@ import useProfileStore from '@/stores/profileStore';
 import { storeToRefs } from 'pinia';
 
 export const crudLoadingKey = Symbol('crudLoading');
-export const crudSearchKey = Symbol('crudSearch');
 
 export function useCrud(apiUrl) {
   const router = useRouter();
@@ -26,8 +25,6 @@ export function useCrud(apiUrl) {
   const users = ref([]);
   const selectedUserId = ref("");
   const filters = ref({});
-  const search = ref('');
-  provide(crudSearchKey, search);
 
   async function fetchUsers() {
     if (canManage.value) {
@@ -50,9 +47,6 @@ export function useCrud(apiUrl) {
     let url = `${apiUrl}?page=${page}`;
     if (canManage.value && selectedUserId.value) {
       url += `&user=${selectedUserId.value}`;
-    }
-    if (search.value) {
-      url += '&search=' + encodeURIComponent(search.value);
     }
     for (const [key, value] of Object.entries(filters.value)) {
       if (value !== null && value !== undefined && value !== '') {
@@ -78,18 +72,6 @@ export function useCrud(apiUrl) {
   watch(filters, () => {
     fetchData(1);
   }, { deep: true });
-
-  let searchTimer = null;
-  watch(search, () => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => {
-      if (currentPage.value !== 1) {
-        currentPage.value = 1;
-      } else {
-        fetchData(1);
-      }
-    }, 300);
-  });
 
   async function onRemove(id, confirmMessage) {
     if (!confirm(confirmMessage)) return;
@@ -118,7 +100,6 @@ export function useCrud(apiUrl) {
     users,
     selectedUserId,
     filters,
-    search,
     isSuperuser,
     fetchUsers,
     fetchData,

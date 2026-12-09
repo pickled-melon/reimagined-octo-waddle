@@ -2,7 +2,7 @@
 import { computed, inject, provide, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import Pagination from '@/components/Pagination.vue';
-import { crudLoadingKey, crudSearchKey } from '@/composables/useCrud';
+import { crudLoadingKey } from '@/composables/useCrud';
 import useProfileStore from '@/stores/profileStore';
 
 const props = defineProps({
@@ -23,7 +23,6 @@ const props = defineProps({
 const emit = defineEmits(['update:selectedUserId', 'update:currentPage']);
 
 const loading = inject(crudLoadingKey, ref(false));
-const search = inject(crudSearchKey, ref(''));
 
 const profileStore = useProfileStore();
 const { userRole, isSuperuser: storeIsSuperuser } = storeToRefs(profileStore);
@@ -37,10 +36,6 @@ const canDelete = computed(() => canManage.value);
 
 provide('crudCanEdit', canEdit);
 provide('crudCanDelete', canDelete);
-
-function onSearchInput(event) {
-  search.value = event.target.value;
-}
 
 function userLabel(u) {
   const last = (u.last_name || '').trim();
@@ -109,14 +104,6 @@ function formatStat(value, format) {
               <option v-for="u in users" :key="u.id" :value="u.id">{{ userLabel(u) }}</option>
             </select>
           </div>
-          <input
-            type="text"
-            class="form-control border-primary"
-            style="width: 220px;"
-            placeholder="Поиск..."
-            :value="search"
-            @input="onSearchInput"
-          />
           <slot name="header-actions"></slot>
         </div>
       </div>

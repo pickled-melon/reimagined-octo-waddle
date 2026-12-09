@@ -6,7 +6,6 @@ from rest_framework.routers import DefaultRouter
 
 from debug_toolbar.toolbar import debug_toolbar_urls
 
-from schedule import views
 from schedule.api import *
 
 router = DefaultRouter()
