@@ -1,6 +1,5 @@
 from rest_framework import serializers
 from django.db.models import Sum, Avg
-from django.contrib.auth.models import User
 from schedule.models import *
 
 from datetime import datetime, date
@@ -137,13 +136,12 @@ class SubjectSerializer(serializers.ModelSerializer):
     total_hours = serializers.SerializerMethodField()
     avg_difficulty = serializers.SerializerMethodField()
     classrooms_count = serializers.SerializerMethodField()
-    groups_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Subject
         fields = [
             'id', 'title', 'type', 'type_display', 'classrooms', 'classrooms_count',
-            'groups', 'groups_count',
+            'groups',
             'pictures', 'user', 'user_display', 'total_hours', 'avg_difficulty'
         ]
 
@@ -162,9 +160,6 @@ class SubjectSerializer(serializers.ModelSerializer):
 
     def get_classrooms_count(self, obj):
         return obj.classrooms.count()
-
-    def get_groups_count(self, obj):
-        return obj.groups.count()
 
     def create(self, validated_data):
         if 'request' in self.context:
@@ -354,7 +349,6 @@ class StudyGroupSerializer(serializers.ModelSerializer):
         return super().create(validated_data)
 
 class WorkloadSerializer(serializers.ModelSerializer):
-    difficulty_points = serializers.IntegerField(read_only=True)
     study_group_display = serializers.CharField(source='study_group.name', read_only=True)
     teacher_display = serializers.SerializerMethodField()
     subject_display = serializers.CharField(source='subject.title', read_only=True)
@@ -368,7 +362,7 @@ class WorkloadSerializer(serializers.ModelSerializer):
         model = Workload
         fields = [
             'id', 'hours_count', 'study_group', 'teacher', 'subject', 
-            'difficulty_points', 'study_group_display', 'teacher_display', 'subject_display', 
+            'study_group_display', 'teacher_display', 'subject_display', 
             'user', 'user_display', 'distributed_lessons', 'unassigned_hours', 'progress_percent'
         ]
 
@@ -412,9 +406,6 @@ class LessonSerializer(serializers.ModelSerializer):
     subject_id = serializers.IntegerField(source='workload.subject_id', read_only=True)
     study_group_display = serializers.CharField(source='workload.study_group.name', read_only=True)
     subject_display = serializers.CharField(source='workload.subject.title', read_only=True)
-    teacher = serializers.PrimaryKeyRelatedField(queryset=User.objects.all(), write_only=True, required=False)
-    study_group = serializers.PrimaryKeyRelatedField(queryset=StudyGroup.objects.all(), write_only=True, required=False)
-    subject = serializers.PrimaryKeyRelatedField(queryset=Subject.objects.all(), write_only=True, required=False)
 
     class Meta:
         model = Lesson
@@ -423,7 +414,6 @@ class LessonSerializer(serializers.ModelSerializer):
             'bell_schedule', 'workload_display', 'teacher_display', 'classroom_display', 
             'bell_schedule_display', 'user', 'user_display',
             'teacher_id', 'study_group_id', 'subject_id', 'study_group_display', 'subject_display',
-            'teacher', 'study_group', 'subject'
         ]
 
     def get_workload_display(self, obj):
@@ -455,23 +445,6 @@ class LessonSerializer(serializers.ModelSerializer):
 
     def get_user_display(self, obj):
         return user_full_name(obj.user)
-
-    def validate(self, attrs):
-        workload = attrs.get('workload') or getattr(self.instance, 'workload', None)
-        
-        for field, attr in (
-            ('teacher', 'teacher_id'),
-            ('study_group', 'study_group_id'),
-            ('subject', 'subject_id'),
-        ):
-            value = attrs.pop(field, None)
-            if value is None or workload is None:
-                continue
-
-            if value.pk != getattr(workload, attr):
-                raise serializers.ValidationError({field: 'Не совпадает с выбранной нагрузкой'})
-
-        return attrs
 
     def create(self, validated_data):
         if 'request' in self.context:

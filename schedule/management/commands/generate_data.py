@@ -3,16 +3,14 @@ import random
 import re
 from datetime import time, timedelta, datetime, date
 
-from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 from faker import Faker
-from PIL import Image, ImageDraw
 from tqdm import tqdm
 from transliterate import translit
 
 from schedule.models import (
-    Profile, Classroom, Subject, SubjectPicture, StudyYear,
+    Profile, Classroom, Subject, StudyYear,
     BellSchedule, UserSubject, Difficulty, StudyGroup,
     Workload, Lesson,
 )

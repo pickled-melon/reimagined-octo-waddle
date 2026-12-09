@@ -187,10 +187,6 @@ class Workload(models.Model):
     def __str__(self):
         return f"{self.teacher} -> {self.subject} ({self.study_group})"
 
-    @property
-    def difficulty_points(self):
-        d = Difficulty.objects.filter(study_year=self.study_group.study_year, subject=self.subject).first()
-        return d.points if d else None
 
 class Lesson(models.Model):
     user = models.ForeignKey("auth.User", verbose_name="Пользователь", on_delete=models.CASCADE, null=True, blank=True)

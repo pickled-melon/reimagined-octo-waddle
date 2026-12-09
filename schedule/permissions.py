@@ -46,21 +46,6 @@ class TotpRequired(BasePermission):
         
         return bool(request.session.get('totp_activated', False))
 
-
-class IsPrivileged(BasePermission):
-    message = "Недостаточно прав"
-
-    def has_permission(self, request, view):
-        return is_privileged(request.user)
-
-
-class IsTeacher(BasePermission):
-    message = "Требуется роль учителя"
-
-    def has_permission(self, request, view):
-        return is_teacher(request.user)
-
-
 class IsPrivilegedOrTeacher(BasePermission):
     message = "Недостаточно прав"
 
