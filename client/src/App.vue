@@ -24,7 +24,7 @@ const links = [
   { to: '/workloads', label: 'Нагрузки', icon: 'bi-list-check' },
   { to: '/lessons', label: 'Расписание', icon: 'bi-grid-3x3' },
   { to: '/profiles', label: 'Профили', icon: 'bi-person-circle' },
-  { to: '/totp', label: '2FA', icon: 'bi-shield-lock', hideForRoles: [0, 3] },
+  { to: '/totp', label: '2FA', icon: 'bi-shield-lock', hideForRoles: [3] },
   { to: '/admin/', label: 'Панель админа', icon: 'bi-person-fill-gear', external: true },
 ];
 
@@ -71,7 +71,7 @@ async function onLogoutButtonClick() {
 
       <div class="mt-1">
         <div
-          v-if="isAuthenticated && !isSuperuser && userRole !== 0 && userRole !== 3"
+          v-if="isAuthenticated && userRole !== 3"
           class="text-nowrap small mb-2"
         >
           <span v-if="hasOtpSetup && otpActive" class="text-success">
