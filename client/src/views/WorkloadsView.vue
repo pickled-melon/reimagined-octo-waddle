@@ -22,6 +22,24 @@ const canExport = computed(() =>
   isSuperuser.value || userRole.value === 1 || userRole.value === 2
 );
 
+const exportUrl = computed(() => {
+  const params = new URLSearchParams();
+
+  Object.entries(filters.value || {}).forEach(([key, value]) => {
+    if (value !== '' && value !== null && value !== undefined) {
+      params.append(key, value);
+    }
+  });
+
+  if (search.value) params.append('search', search.value);
+
+  if (selectedUserId.value) params.append('user', selectedUserId.value);
+
+  const qs = params.toString();
+
+  return `/api/workloads/export/${qs ? `?${qs}` : ''}`;
+});
+
 const workloadStatsConfig = [
   { key: 'count', label: 'Всего' },
   { key: 'planned', label: 'Часов по плану' },
@@ -48,25 +66,6 @@ function setColumnFilter(key, value) {
     next[key] = Number(value);
   }
   filters.value = next;
-}
-
-async function exportToExcel() {
-  const params = { ...filters.value };
-  if (search.value) params.search = search.value;
-  if (selectedUserId.value) params.user = selectedUserId.value;
-  const response = await axios.get('/api/workloads/export/', {
-    params,
-    responseType: 'blob',
-  });
-  const url = window.URL.createObjectURL(new Blob([response.data]));
-  const link = document.createElement('a');
-  link.href = url;
-  const today = new Date().toISOString().split('T')[0];
-  link.setAttribute('download', `workloads_${today}.xlsx`);
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.URL.revokeObjectURL(url);
 }
 
 async function fetchSubjects() {
@@ -142,11 +141,17 @@ onBeforeMount(async () => {
     @update:selected-user-id="selectedUserId = $event"
     @update:current-page="currentPage = $event"
   >
-    <template #header-actions>
-      <button v-if="canExport" class="btn btn-success btn-sm" @click="exportToExcel">
-        <i class="bi bi-file-earmark-excel me-1"></i>Выгрузить в Excel
-      </button>
-    </template>
+  <template #header-actions>
+    <a
+      v-if="canExport"
+      :href="exportUrl"
+      target="_blank"
+      rel="noopener"
+      class="btn btn-success btn-sm"
+    >
+      <i class="bi bi-file-earmark-excel me-1"></i>Выгрузить в Excel
+    </a>
+  </template>
 
     <template #form>
       <div class="card shadow-sm mb-3 border-0">
