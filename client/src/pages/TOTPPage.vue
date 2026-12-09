@@ -1,21 +1,13 @@
 <script setup>
 import axios from 'axios';
-import { ref, onBeforeMount } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref } from 'vue';
 import QrcodeVue from 'qrcode.vue';
 import useProfileStore from '@/stores/profileStore';
 
-const router = useRouter();
 const profileStore = useProfileStore();
 
 const totp_url = ref("");
 const key = ref("");
-
-onBeforeMount(() => {
-  if (profileStore.otpActive) {
-    router.back();
-  }
-});
 
 async function onGenerateClick() {
   const r = await axios.post("/api/profile/refresh-totp/");
@@ -26,9 +18,7 @@ async function onGenerateClick() {
 async function checkKey() {
   const success = await profileStore.verifyOtp(key.value);
   if (success) {
-    setTimeout(() => {
-      router.back();
-    }, 1500);
+    key.value = '';
   }
 }
 </script>
@@ -41,10 +31,7 @@ async function checkKey() {
 
     <div v-if="profileStore.hasOtpSetup && profileStore.otpActive" class="alert alert-success">
       <i class="bi bi-shield-check me-2"></i>
-      Сессия 2FA активна. Осталось:
-      <strong>
-        {{ Math.floor(profileStore.otpExpiresIn / 60) }}:{{ String(profileStore.otpExpiresIn % 60).padStart(2, '0') }}
-      </strong>
+      Сессия 2FA активна.
     </div>
 
     <div v-else-if="profileStore.hasOtpSetup" class="alert alert-warning">
@@ -57,7 +44,7 @@ async function checkKey() {
       2FA не настроена. Нажмите «Сгенерировать код» и отсканируйте QR-код в приложении (Google Authenticator, Microsoft Authenticator и т.п.).
     </div>
 
-    <div style="display: grid; gap: 12px;">
+    <div v-if="!profileStore.otpActive" style="display: grid; gap: 12px;">
       <button @click="onGenerateClick" class="btn btn-primary">
         <i class="bi bi-qr-code me-1"></i>Сгенерировать код
       </button>

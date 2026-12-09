@@ -12,30 +12,6 @@ const useProfileStore = defineStore('profileStore', () => {
     const userRole = ref(0);
     const hasOtpSetup = ref(false);
     const otpActive = ref(false);
-    const otpExpiresIn = ref(0);
-    let otpTimer = null;
-
-    function stopOtpTimer() {
-        if (otpTimer) {
-            clearInterval(otpTimer);
-            otpTimer = null;
-        }
-    }
-
-    function startOtpTimer(seconds) {
-        stopOtpTimer();
-        otpExpiresIn.value = seconds;
-        otpActive.value = true;
-        otpTimer = setInterval(() => {
-            otpExpiresIn.value--;
-            if (otpExpiresIn.value <= 0) {
-                stopOtpTimer();
-                otpActive.value = false;
-                otpExpiresIn.value = 0;
-                notyf.error('Сессия 2FA истекла');
-            }
-        }, 1000);
-    }
 
     async function fetchMe() {
         try {
@@ -46,18 +22,10 @@ const useProfileStore = defineStore('profileStore', () => {
             isSuperuser.value = r.data.is_superuser || false;
             userRole.value = r.data.role || 0;
             hasOtpSetup.value = r.data.has_totp_setup || false;
-            if (r.data.totp_remaining > 0) {
-                startOtpTimer(r.data.totp_remaining);
-            } else {
-                stopOtpTimer();
-                otpActive.value = false;
-                otpExpiresIn.value = 0;
-            }
+            otpActive.value = (r.data.totp_remaining || 0) > 0;
         } catch (e) {
-            stopOtpTimer();
             isAuthenticated.value = false;
             otpActive.value = false;
-            otpExpiresIn.value = 0;
         }
     }
 
@@ -78,9 +46,7 @@ const useProfileStore = defineStore('profileStore', () => {
     }
 
     async function logout() {
-        stopOtpTimer();
         otpActive.value = false;
-        otpExpiresIn.value = 0;
         hasOtpSetup.value = false;
         await axios.post("/api/profile/logout/")
         await fetchMe();
@@ -91,27 +57,22 @@ const useProfileStore = defineStore('profileStore', () => {
             const r = await axios.post('/api/profile/validate-totp/', { key: code });
             if (r.data.status === 'ok') {
                 hasOtpSetup.value = true;
-                startOtpTimer(600);
+                otpActive.value = true;
                 notyf.success('2FA подтверждена на 10 минут');
                 return true;
             }
+            otpActive.value = false;
             notyf.error('Неверный код');
             return false;
         } catch (error) {
+            otpActive.value = false;
             notyf.error('Ошибка проверки 2FA');
             return false;
         }
     }
 
-    async function logoutOtp() {
-        try {
-            await axios.post('/api/profile/logout-totp/');
-        } catch (error) {
-        }
-        stopOtpTimer();
+    function markOtpInactive() {
         otpActive.value = false;
-        otpExpiresIn.value = 0;
-        notyf.success('Сессия 2FA завершена');
     }
 
     function checkOtpBeforeAction(router) {
@@ -138,13 +99,12 @@ const useProfileStore = defineStore('profileStore', () => {
         userRole,
         hasOtpSetup,
         otpActive,
-        otpExpiresIn,
         fetchMe,
         login,
         register,
         logout,
         verifyOtp,
-        logoutOtp,
+        markOtpInactive,
         checkOtpBeforeAction,
     }
 })

@@ -101,7 +101,7 @@ class ProfileViewSet(
         if self.action in ['update', 'partial_update']:
             return [IsAuthenticated(), CanModify(), TotpRequired()]
         
-        if self.action in ['get_me', 'logout', 'refresh_totp', 'validate_totp', 'logout_totp']:
+        if self.action in ['get_me', 'logout', 'refresh_totp', 'validate_totp']:
             return [IsAuthenticated()]
         
         if self.action in ['get_all']:
@@ -228,13 +228,6 @@ class ProfileViewSet(
 
         request.session["totp_activated"] = False
         return Response({'status': 'restricted'})
-
-    @action(detail=False, url_path="logout-totp", methods=['POST'], permission_classes=[IsAuthenticated])
-    def logout_totp(self, request, *args, **kwargs):
-        request.session.pop('totp_activated', None)
-        request.session.pop('totp_timeout', None)
-
-        return Response({'status': 'ok'})
 
 
 class ClassroomViewSet(BaseScheduleViewSet):

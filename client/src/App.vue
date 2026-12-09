@@ -11,7 +11,6 @@ const {
   userRole,
   hasOtpSetup,
   otpActive,
-  otpExpiresIn,
 } = storeToRefs(profileStore);
 
 const links = [
@@ -76,22 +75,13 @@ async function onLogoutButtonClick() {
           class="text-nowrap small mb-2"
         >
           <span v-if="hasOtpSetup && otpActive" class="text-success">
-            <i class="bi bi-shield-lock-fill me-1"></i>
-            {{ Math.floor(otpExpiresIn / 60) }}:{{ String(otpExpiresIn % 60).padStart(2, '0') }}
-            <button
-              @click="profileStore.logoutOtp()"
-              class="btn btn-sm btn-link text-success p-0 ms-1"
-              title="Завершить сессию 2FA"
-              type="button"
-            >
-              <i class="bi bi-shield-x"></i>
-            </button>
+            2FA активна
           </span>
           <span v-else-if="hasOtpSetup" class="text-warning">
-            <i class="bi bi-shield-lock me-1"></i>
+            2FA не активна
           </span>
           <span v-else class="text-danger">
-            <i class="bi bi-shield-exclamation me-1"></i>
+            2FA не настроена
           </span>
         </div>
         <div v-if="isAuthenticated" class="d-flex flex-column gap-2">

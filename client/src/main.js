@@ -27,6 +27,7 @@ axios.interceptors.response.use(
       }
       if (data?.detail === 'Требуется подтверждение через 2FA') {
         const profileStore = useProfileStore()
+        profileStore.markOtpInactive()
         notyf.error(
           profileStore.hasOtpSetup
             ? 'Введите код 2FA'
