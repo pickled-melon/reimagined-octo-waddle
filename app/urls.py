@@ -25,16 +25,6 @@ router.register('lessons', LessonViewSet, basename='lessons')
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include(router.urls)),
-    path('profiles/', views.ShowProfilesView.as_view(), name='profiles'),
-    path('classrooms/', views.ShowClassroomsView.as_view(), name='classrooms'),
-    path('subjects/', views.ShowSubjectsView.as_view(), name='subjects'),
-    path('study-years/', views.ShowStudyYearsView.as_view(), name='study-years'),
-    path('bell-schedules/', views.ShowBellSchedulesView.as_view(), name='bell-schedules'),
-    path('user-subjects/', views.ShowUserSubjectsView.as_view(), name='user-subjects'),
-    path('difficulties/', views.ShowDifficultiesView.as_view(), name='difficulties'),
-    path('study-groups/', views.ShowStudyGroupsView.as_view(), name='study-groups'),
-    path('workloads/', views.ShowWorkloadsView.as_view(), name='workloads'),
-    path('lessons/', views.ShowLessonsView.as_view(), name='lessons'),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT) \
   + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT) \
   + debug_toolbar_urls()

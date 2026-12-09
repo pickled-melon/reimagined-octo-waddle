@@ -1,5 +1,4 @@
 import LoginPage from '@/pages/LoginPage.vue'
-import RegisterPage from '@/pages/RegisterPage.vue'
 import MainPage from '@/pages/MainPage.vue'
 import TOTPPage from '@/pages/TOTPPage.vue'
 import useProfileStore from '@/stores/profileStore'
@@ -12,7 +11,6 @@ const router = createRouter({
   routes: [
     { path: "/", component: MainPage },
     { path: "/login", component: LoginPage },
-    { path: "/register", component: RegisterPage },
     { path: '/classrooms', component: () => import('@/views/ClassroomsView.vue') },
     { path: '/subjects', component: () => import('@/views/SubjectsView.vue') },
     { path: '/study-years', component: () => import('@/views/StudyYearsView.vue') },
@@ -35,7 +33,7 @@ router.beforeEach(async (to, from, next) => {
     await profileStore.fetchMe()
     authChecked = true
   }
-  const publicPages = ['/login', '/register']
+  const publicPages = ['/login']
   if (!publicPages.includes(to.path) && !profileStore.isAuthenticated) {
     next('/login')
   } else {

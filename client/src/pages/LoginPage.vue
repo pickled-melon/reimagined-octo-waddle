@@ -34,9 +34,6 @@ async function onLoginClick() {
                 <input v-model="password" required type="password" class="form-control">
             </div>
             <button class="btn btn-primary w-100">Войти</button>
-            <div class="text-center mt-3">
-                <router-link to="/register">Нет аккаунта? Зарегистрироваться</router-link>
-            </div>
         </form>
     </div>
 </template>

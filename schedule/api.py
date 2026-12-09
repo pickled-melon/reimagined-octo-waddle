@@ -95,7 +95,7 @@ class ProfileViewSet(
     search_fields = ['user__last_name', 'user__first_name', 'patronymic_name', 'user__username']
 
     def get_permissions(self):
-        if self.action in ['login', 'register']:
+        if self.action == 'login':
             return []
         
         if self.action in ['update', 'partial_update']:
@@ -174,19 +174,6 @@ class ProfileViewSet(
             return Response({'success': True}, status=200)
         
         return Response({'success': False}, status=403)
-
-    @action(detail=False, url_path="register", methods=['POST'])
-    def register(self, *args, **kwargs):
-        username = self.request.data.get('username')
-        password = self.request.data.get('password')
-
-        if User.objects.filter(username=username).exists():
-            return Response({'error': 'Пользователь существует'}, status=400)
-        
-        user = User.objects.create_user(username=username, password=password)
-        django_login(self.request, user)
-
-        return Response({'success': True}, status=201)
 
     @action(detail=False, url_path="all", methods=['GET'])
     def get_all(self, request, *args, **kwargs):

@@ -37,14 +37,6 @@ const useProfileStore = defineStore('profileStore', () => {
         await fetchMe();
     }
 
-    async function register(username, password) {
-        await axios.post('/api/profile/register/', {
-            username: username,
-            password: password,
-        })
-        await fetchMe();
-    }
-
     async function logout() {
         otpActive.value = false;
         hasOtpSetup.value = false;
@@ -101,7 +93,6 @@ const useProfileStore = defineStore('profileStore', () => {
         otpActive,
         fetchMe,
         login,
-        register,
         logout,
         verifyOtp,
         markOtpInactive,
