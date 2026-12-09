@@ -70,7 +70,7 @@ const useProfileStore = defineStore('profileStore', () => {
     function checkOtpBeforeAction(router) {
         if (!isAuthenticated.value) return true;
         if (isSuperuser.value) return true;
-        if (userRole.value !== 1 && userRole.value !== 2) return true;
+        if (userRole.value !== 1) return true;
         if (!hasOtpSetup.value) {
             notyf.error('Настройте 2FA для выполнения операций');
             router.push('/totp');

@@ -11,7 +11,7 @@ export function useCrud(apiUrl) {
   const profileStore = useProfileStore();
   const { isSuperuser, userRole } = storeToRefs(profileStore);
   const canManage = computed(() =>
-    isSuperuser.value || userRole.value === 1 || userRole.value === 2
+    isSuperuser.value || userRole.value === 1
   );
 
   const items = ref([]);

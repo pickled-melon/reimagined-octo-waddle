@@ -19,7 +19,6 @@ const profileToEdit = ref({});
 const ROLES = [
   { value: 0, label: 'Не определена' },
   { value: 1, label: 'Методист' },
-  { value: 2, label: 'Завуч' },
   { value: 3, label: 'Учитель' },
 ];
 
@@ -78,7 +77,7 @@ onBeforeMount(async () => {
               <td class="fw-semibold text-primary">{{ item.username }}</td>
               <td>{{ item.user_display }}</td>
               <td>
-                <span class="badge rounded-pill" :class="item.role === 1 ? 'text-bg-success' : item.role === 2 ? 'text-bg-warning' : item.role === 3 ? 'text-bg-info' : 'text-bg-secondary'">
+                <span class="badge rounded-pill" :class="item.role === 1 ? 'text-bg-success' : item.role === 3 ? 'text-bg-info' : 'text-bg-secondary'">
                   {{ item.role_display }}
                 </span>
               </td>

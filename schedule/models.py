@@ -10,7 +10,6 @@ class Profile(models.Model):
     class Role(models.IntegerChoices):
         UNDEFINED = 0, 'Не определена'
         METHODIST = 1, 'Методист'
-        HEAD_TEACHER = 2, 'Завуч'
         TEACHER = 3, 'Учитель'
 
     user = models.OneToOneField("auth.User", on_delete=models.CASCADE, null=True, blank=True, related_name='profile', verbose_name="Пользователь")

@@ -21,7 +21,7 @@ const hasActiveFilter = computed(() => Object.keys(filters.value).length > 0);
 const { userRole } = storeToRefs(useProfileStore());
 
 const canExport = computed(() =>
-  isSuperuser.value || userRole.value === 1 || userRole.value === 2
+  isSuperuser.value || userRole.value === 1
 );
 
 const exportUrl = computed(() => {

@@ -28,7 +28,7 @@ const profileStore = useProfileStore();
 const { userRole, isSuperuser: storeIsSuperuser } = storeToRefs(profileStore);
 
 const canManage = computed(() =>
-  storeIsSuperuser.value || props.isSuperuser || userRole.value === 1 || userRole.value === 2
+  storeIsSuperuser.value || props.isSuperuser || userRole.value === 1
 );
 const canCreate = computed(() => canManage.value);
 const canEdit = computed(() => canManage.value);

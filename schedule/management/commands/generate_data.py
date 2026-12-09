@@ -70,7 +70,7 @@ class Command(BaseCommand):
         users.append(admin)
         existing_usernames.add('admin')
 
-        for role_value, prefix in [(Profile.Role.METHODIST, 'methodist'), (Profile.Role.HEAD_TEACHER, 'headteacher')]:
+        for role_value, prefix in [(Profile.Role.METHODIST, 'methodist')]:
             is_male = random.choice([True, False])
             last_name = fake.last_name_male() if is_male else fake.last_name_female()
             first_name = fake.first_name_male() if is_male else fake.first_name_female()
@@ -97,11 +97,6 @@ class Command(BaseCommand):
             user.profile.role = role_value
             user.profile.patronymic_name = patronymic
             user.profile.save()
-            
-            if role_value == Profile.Role.HEAD_TEACHER:
-                user.is_superuser = True
-                user.is_staff = True
-                user.save()
                 
             users.append(user)
 

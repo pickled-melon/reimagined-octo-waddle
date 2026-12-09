@@ -15,7 +15,7 @@ def is_privileged(user):
         return False
     if user.is_superuser:
         return True
-    return get_role(user) in (Profile.Role.METHODIST, Profile.Role.HEAD_TEACHER)
+    return get_role(user) == Profile.Role.METHODIST
 
 
 def is_teacher(user):
