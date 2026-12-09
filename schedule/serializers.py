@@ -15,6 +15,30 @@ def user_full_name(user):
 
     return full or user.username
 
+def user_short_name(user):
+    if user is None:
+        return '-'
+
+    profile = getattr(user, 'profile', None)
+    patronymic = (profile.patronymic_name if profile else '') or ''
+    initials = ''
+
+    if user.first_name:
+        initials += f'{user.first_name[0]}.'
+
+    if patronymic:
+        initials += f'{patronymic[0]}.'
+
+    name = ' '.join(part for part in (user.last_name, initials) if part).strip()
+
+    return name or user.username
+
+class StatsSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    avg = serializers.FloatField(required=False)
+    max = serializers.IntegerField(required=False)
+    min = serializers.IntegerField(required=False)
+
 class ProfileSerializer(serializers.ModelSerializer):
     role_display = serializers.CharField(source='get_role_display', read_only=True)
     user_display = serializers.SerializerMethodField()

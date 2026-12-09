@@ -13,13 +13,6 @@ from django.contrib.auth import login as django_login
 from django.contrib.auth import authenticate
 from django.db.models import Avg, Count, Max, Min, Sum
 from django.db.models.deletion import ProtectedError
-from django.http import FileResponse
-from django.utils import timezone
-
-from io import BytesIO
-from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill
-from openpyxl.utils import get_column_letter
 
 from schedule.models import *
 from schedule.permissions import (
@@ -30,34 +23,9 @@ from schedule.permissions import (
     is_teacher,
 )
 from schedule.serializers import *
+from schedule.export_utils import build_xlsx_response
 
 from datetime import datetime, date
-
-
-class StatsSerializer(serializers.Serializer):
-    count = serializers.IntegerField()
-    avg = serializers.FloatField(required=False)
-    max = serializers.IntegerField(required=False)
-    min = serializers.IntegerField(required=False)
-
-
-def user_short_name(user):
-    if user is None:
-        return '-'
-    
-    profile = getattr(user, 'profile', None)
-    patronymic = (profile.patronymic_name if profile else '') or ''
-    initials = ''
-    
-    if user.first_name:
-        initials += f'{user.first_name[0]}.'
-    
-    if patronymic:
-        initials += f'{patronymic[0]}.'
-    
-    name = ' '.join(part for part in (user.last_name, initials) if part).strip()
-    
-    return name or user.username
 
 
 class BaseScheduleViewSet(viewsets.ModelViewSet):
@@ -588,19 +556,12 @@ class WorkloadViewSet(BaseScheduleViewSet):
             'subject',
         )
 
-        workbook = Workbook()
-        sheet = workbook.active
-        sheet.title = 'Нагрузки'
         headers = ['Группа', 'Учитель', 'Дисциплина', 'Часов по плану', 'Распределено', 'Остаток']
-        sheet.append(headers)
 
-        for cell in sheet[1]:
-            cell.font = Font(bold=True)
-            cell.fill = PatternFill('solid', fgColor='D9D9D9')
-
+        rows = []
         for workload in qs:
             distributed = getattr(workload, 'distributed_lessons', 0)
-            sheet.append([
+            rows.append([
                 workload.study_group.name,
                 user_short_name(workload.teacher),
                 workload.subject.title,
@@ -609,20 +570,7 @@ class WorkloadViewSet(BaseScheduleViewSet):
                 workload.hours_count - distributed,
             ])
 
-        for index, column in enumerate(sheet.columns, start=1):
-            length = max(len('' if cell.value is None else str(cell.value)) for cell in column)
-            sheet.column_dimensions[get_column_letter(index)].width = length + 2
-
-        buffer = BytesIO()
-        workbook.save(buffer)
-        buffer.seek(0)
-
-        return FileResponse(
-            buffer,
-            as_attachment=True,
-            filename=f"workloads_{timezone.now().strftime('%Y-%m-%d')}.xlsx",
-            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        )
+        return build_xlsx_response(headers, rows, 'Нагрузки', 'workloads')
 
 
 class LessonViewSet(BaseScheduleViewSet):
@@ -698,20 +646,13 @@ class LessonViewSet(BaseScheduleViewSet):
             'bell_schedule',
         )
 
-        workbook = Workbook()
-        sheet = workbook.active
-        sheet.title = 'Расписание'
         headers = ['День недели', '№ урока', 'Время', 'Группа', 'Предмет', 'Учитель', 'Кабинет', 'Контрольная']
-        sheet.append(headers)
-
-        for cell in sheet[1]:
-            cell.font = Font(bold=True)
-            cell.fill = PatternFill('solid', fgColor='D9D9D9')
 
         week_days = dict(Lesson.WEEK_DAYS)
+        rows = []
         for lesson in qs:
             bell = lesson.bell_schedule
-            sheet.append([
+            rows.append([
                 week_days.get(lesson.week_day, ''),
                 bell.lesson_number,
                 f'{bell.start_time:%H:%M}-{bell.end_time:%H:%M}',
@@ -722,16 +663,4 @@ class LessonViewSet(BaseScheduleViewSet):
                 'Да' if lesson.is_test else 'Нет',
             ])
 
-        for index, column in enumerate(sheet.columns, start=1):
-            length = max(len('' if cell.value is None else str(cell.value)) for cell in column)
-            sheet.column_dimensions[get_column_letter(index)].width = length + 2
-
-        buffer = BytesIO()
-        workbook.save(buffer)
-        buffer.seek(0)
-        return FileResponse(
-            buffer,
-            as_attachment=True,
-            filename=f"lessons_{timezone.now().strftime('%Y-%m-%d')}.xlsx",
-            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        )
+        return build_xlsx_response(headers, rows, 'Расписание', 'lessons')
