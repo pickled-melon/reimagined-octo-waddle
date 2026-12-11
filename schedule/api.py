@@ -1,12 +1,10 @@
 import time
 import pyotp
-
 from rest_framework import mixins, viewsets, serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-
 from django.contrib.auth.models import User
 from django.contrib.auth import logout as django_logout
 from django.contrib.auth import login as django_login
@@ -24,25 +22,62 @@ from schedule.permissions import (
 )
 from schedule.serializers import *
 from schedule.export_utils import build_xlsx_response
-
 from datetime import datetime, date
 
 
 class BaseScheduleViewSet(viewsets.ModelViewSet):
+    author_filter_field = 'user_id'
+
+    filter_params = None
+
     def get_permissions(self):
         if self.action in ['create', 'update', 'partial_update', 'destroy', 'export']:
             return [IsAuthenticated(), CanModify(), TotpRequired()]
         return [IsAuthenticated(), IsPrivilegedOrTeacher()]
 
+    def get_queryset(self):
+        qs = super().get_queryset()
+
+        if not self.request.user.is_authenticated:
+            return qs.none()
+
+        if is_privileged(self.request.user):
+            user_id = self.request.query_params.get('user')
+            if user_id:
+                qs = qs.filter(**{self.author_filter_field: user_id})
+        elif is_teacher(self.request.user):
+            qs = self.get_teacher_queryset(qs)
+        else:
+            return qs.none()
+
+        qs = self.apply_query_filters(qs)
+        return self.annotate_queryset(qs)
+
+    def get_teacher_queryset(self, qs):
+        return qs
+
+    def apply_query_filters(self, qs):
+        if not self.filter_params:
+            return qs
+        for param, field in self.filter_params.items():
+            value = self.request.query_params.get(param)
+            if value:
+                try:
+                    qs = qs.filter(**{field: value})
+                except (ValueError, TypeError):
+                    continue
+        return qs
+
+    def annotate_queryset(self, qs):
+        return qs
+
     def perform_destroy(self, instance):
         try:
             instance.delete()
-
         except ProtectedError as e:
             protected_objects = list(e.protected_objects)[:3]
             names = ', '.join(str(obj) for obj in protected_objects)
             more = f' и ещё {len(e.protected_objects) - 3}' if len(e.protected_objects) > 3 else ''
-            
             raise ValidationError({
                 'detail': f'Нельзя удалить: объект используется в {len(e.protected_objects)} записях ({names}{more}). Сначала удалите связанные записи.'
             })
@@ -62,56 +97,43 @@ class ProfileViewSet(
     def get_permissions(self):
         if self.action == 'login':
             return []
-        
         if self.action in ['update', 'partial_update']:
             return [IsAuthenticated(), CanModify(), TotpRequired()]
-        
         if self.action in ['get_me', 'logout', 'refresh_totp', 'validate_totp']:
             return [IsAuthenticated()]
-        
         if self.action in ['get_all']:
             return [IsAuthenticated(), CanModify()]
-        
         return [IsAuthenticated(), IsPrivilegedOrTeacher()]
 
     def get_queryset(self):
         qs = super().get_queryset()
-
         if not self.request.user.is_authenticated:
             return qs.none()
-        
         if is_privileged(self.request.user):
             user_id = self.request.query_params.get('user')
-
             if user_id:
                 qs = qs.filter(user_id=user_id)
-        
         elif not is_teacher(self.request.user):
             return qs.none()
-        
         return qs
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
         stats = self.get_queryset().aggregate(count=Count("*"))
         serializer = StatsSerializer(instance=stats)
-
         return Response(serializer.data)
 
     @action(detail=False, url_path="me", methods=['GET'])
     def get_me(self, request, *args, **kwargs):
         data = {'is_authenticated': self.request.user.is_authenticated}
-        
         if self.request.user.is_authenticated:
             profile = getattr(self.request.user, 'profile', None)
             totp_remaining = 0
-
             if self.request.session.get('totp_activated'):
                 totp_remaining = max(
                     0,
                     self.request.session.get('totp_timeout', 0) - int(time.time())
                 )
-
             data.update({
                 "username": self.request.user.username,
                 "id": self.request.user.id,
@@ -120,7 +142,6 @@ class ProfileViewSet(
                 "has_totp_setup": bool(profile.totp_key) if profile else False,
                 "totp_remaining": totp_remaining,
             })
-
         return Response(data=data)
 
     @action(detail=False, url_path="logout", methods=['POST'])
@@ -133,11 +154,9 @@ class ProfileViewSet(
         username = self.request.data.get('username')
         password = self.request.data.get('password')
         user = authenticate(username=username, password=password)
-
         if user:
             django_login(self.request, user)
             return Response({'success': True}, status=200)
-        
         return Response({'success': False}, status=403)
 
     @action(detail=False, url_path="all", methods=['GET'])
@@ -146,7 +165,6 @@ class ProfileViewSet(
             'id', 'username', 'first_name', 'last_name',
             'profile__patronymic_name'
         ).order_by('last_name', 'first_name', 'profile__patronymic_name', 'id')
-       
         return Response(users)
 
     @action(detail=False, url_path="refresh-totp", methods=['POST'], permission_classes=[IsAuthenticated])
@@ -154,10 +172,8 @@ class ProfileViewSet(
         random_str = pyotp.random_base32()
         request.user.profile.totp_key = random_str
         request.user.profile.save()
-
         k = pyotp.totp.TOTP(request.user.profile.totp_key)
         url = k.provisioning_uri(name=request.user.username, issuer_name="Школьное расписание")
-        
         return Response({"url": url})
 
     @action(detail=False, url_path="validate-totp", methods=["POST"])
@@ -167,7 +183,6 @@ class ProfileViewSet(
 
         serializer = InnerSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-
         if not request.user.profile.totp_key:
             return Response({'error': 'Сначала сгенерируйте код'}, status=400)
 
@@ -175,7 +190,6 @@ class ProfileViewSet(
         if k.verify(serializer.validated_data['key'], valid_window=0):
             request.session["totp_activated"] = True
             request.session['totp_timeout'] = int(time.time()) + 600
-            
             return Response({'status': 'ok'})
 
         request.session["totp_activated"] = False
@@ -186,21 +200,7 @@ class ClassroomViewSet(BaseScheduleViewSet):
     queryset = Classroom.objects.all().order_by('id')
     serializer_class = ClassroomSerializer
 
-    def get_queryset(self):
-        qs = super().get_queryset()
-
-        if not self.request.user.is_authenticated:
-            return qs.none()
-        
-        if is_privileged(self.request.user):
-            user_id = self.request.query_params.get('user')
-
-            if user_id:
-                qs = qs.filter(user_id=user_id)
-
-        elif not is_teacher(self.request.user):
-            return qs.none()
-
+    def annotate_queryset(self, qs):
         return qs.annotate(
             weekly_lessons=Count('lessons', distinct=True),
             teachers_count=Count('lessons__workload__teacher', distinct=True),
@@ -212,9 +212,7 @@ class ClassroomViewSet(BaseScheduleViewSet):
         ctx = super().get_serializer_context()
         distinct_slots = BellSchedule.objects.values('start_time').distinct().count()
         max_daily = distinct_slots or 7
-        
         ctx['max_daily_slots'] = max_daily
-
         return ctx
 
     @action(detail=False, methods=["GET"], url_path="stats")
@@ -233,41 +231,20 @@ class SubjectViewSet(BaseScheduleViewSet):
     queryset = Subject.objects.prefetch_related('classrooms', 'groups', 'pictures').all().order_by('id')
     serializer_class = SubjectSerializer
 
-    def get_queryset(self):
-        qs = super().get_queryset()
-
-        if not self.request.user.is_authenticated:
-            return qs.none()
-        
-        if is_privileged(self.request.user):
-            user_id = self.request.query_params.get('user')
-
-            if user_id:
-                qs = qs.filter(user_id=user_id)
-
-        elif not is_teacher(self.request.user):
-            return qs.none()
-        
-        return qs
-
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
         qs = self.get_queryset()
         total = qs.count()
-
         extra = qs.filter(type='extracurricular').count()
-        
         extra_percent = round(extra / total * 100, 1) if total else 0
         total_hours = qs.aggregate(total=Sum('workloads__hours_count'))['total'] or 0
         avg_diff = qs.aggregate(avg=Avg('difficulties__points'))['avg'] or 0
-        
         stats = {
             'count': total,
             'extracurricular_percent': extra_percent,
             'total_hours': total_hours,
             'avg_difficulty': round(avg_diff, 1),
         }
-
         return Response(stats)
 
 
@@ -275,27 +252,10 @@ class SubjectPictureViewSet(BaseScheduleViewSet):
     queryset = SubjectPicture.objects.select_related('subject').all().order_by('id')
     serializer_class = SubjectPictureSerializer
 
-    def get_queryset(self):
-        qs = super().get_queryset()
-
-        if not self.request.user.is_authenticated:
-            return qs.none()
-        
-        if is_privileged(self.request.user):
-            user_id = self.request.query_params.get('user')
-
-            if user_id:
-                qs = qs.filter(user_id=user_id)
-
-        elif not is_teacher(self.request.user):
-            return qs.none()
-        return qs
-
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
         stats = self.get_queryset().aggregate(count=Count("*"))
         serializer = StatsSerializer(instance=stats)
-
         return Response(serializer.data)
 
 
@@ -303,39 +263,18 @@ class StudyYearViewSet(BaseScheduleViewSet):
     queryset = StudyYear.objects.all().order_by('id')
     serializer_class = StudyYearSerializer
 
-    def get_queryset(self):
-        qs = super().get_queryset()
-
-        if not self.request.user.is_authenticated:
-            return qs.none()
-        
-        if is_privileged(self.request.user):
-            user_id = self.request.query_params.get('user')
-
-            if user_id:
-                qs = qs.filter(user_id=user_id)
-
-        elif not is_teacher(self.request.user):
-            return qs.none()
-        
-        return qs
-
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
         qs = self.get_queryset()
         count = qs.count()
-
         total_groups = StudyGroup.objects.filter(study_year__in=qs, type='group').count()
         avg_groups = round(total_groups / count, 1) if count else 0
-        
         stats = qs.aggregate(
             avg_weekly=Avg("max_weekly_hours"),
             avg_daily=Avg("max_daily_hours"),
         )
-
         stats['count'] = count
         stats['avg_groups'] = avg_groups
-
         return Response(stats)
 
 
@@ -343,34 +282,15 @@ class BellScheduleViewSet(BaseScheduleViewSet):
     queryset = BellSchedule.objects.all().order_by('id')
     serializer_class = BellScheduleSerializer
 
-    def get_queryset(self):
-        qs = super().get_queryset()
-
-        if not self.request.user.is_authenticated:
-            return qs.none()
-        
-        if is_privileged(self.request.user):
-            user_id = self.request.query_params.get('user')
-
-            if user_id:
-                qs = qs.filter(user_id=user_id)
-
-        elif not is_teacher(self.request.user):
-            return qs.none()
-
-        return qs
-
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
         qs = self.get_queryset()
-
         count = qs.count()
         total_lessons = Lesson.objects.filter(bell_schedule__in=qs).count()
         unique_times = qs.values('start_time').distinct().count()
         avg_lessons_per_slot = round(total_lessons / unique_times, 1) if unique_times else 0
 
         durations = []
-        
         for b in qs:
             start = datetime.combine(date.today(), b.start_time)
             end = datetime.combine(date.today(), b.end_time)
@@ -390,32 +310,15 @@ class UserSubjectViewSet(BaseScheduleViewSet):
     queryset = UserSubject.objects.select_related('user', 'subject').all().order_by('id')
     serializer_class = UserSubjectSerializer
 
-    def get_queryset(self):
-        qs = super().get_queryset()
-
-        if not self.request.user.is_authenticated:
-            return qs.none()
-        
-        if is_privileged(self.request.user):
-            user_id = self.request.query_params.get('user')
-
-            if user_id:
-                qs = qs.filter(creator_id=user_id)
-
-        elif not is_teacher(self.request.user):
-            return qs.none()
-
-        return qs
+    author_filter_field = 'creator_id'
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
         qs = self.get_queryset()
-
         count = qs.count()
         teachers_count = qs.values('user').distinct().count()
         subjects_count = qs.values('subject').distinct().count()
         avg_subjects = round(count / teachers_count, 1) if teachers_count else 0
-        
         stats = {
             'count': count,
             'teachers_count': teachers_count,
@@ -429,36 +332,17 @@ class DifficultyViewSet(BaseScheduleViewSet):
     queryset = Difficulty.objects.select_related('study_year', 'subject').all().order_by('id')
     serializer_class = DifficultySerializer
 
-    def get_queryset(self):
-        qs = super().get_queryset()
-
-        if not self.request.user.is_authenticated:
-            return qs.none()
-
-        if is_privileged(self.request.user):
-            user_id = self.request.query_params.get('user')
-            if user_id:
-                qs = qs.filter(user_id=user_id)
-
-        elif not is_teacher(self.request.user):
-            return qs.none()
-        
-        return qs
-
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
         qs = self.get_queryset()
-
         stats = qs.aggregate(
             count=Count("*"),
             avg=Avg("points"),
             max=Max("points"),
             min=Min("points")
         )
-
         stats['hard_count'] = qs.filter(points__gte=8).count()
         stats['easy_count'] = qs.filter(points__lte=4).count()
-
         return Response(stats)
 
 
@@ -466,19 +350,7 @@ class StudyGroupViewSet(BaseScheduleViewSet):
     queryset = StudyGroup.objects.select_related('study_year', 'parent').all().order_by('id')
     serializer_class = StudyGroupSerializer
 
-    def get_queryset(self):
-        qs = super().get_queryset()
-        if not self.request.user.is_authenticated:
-            return qs.none()
-        
-        if is_privileged(self.request.user):
-            user_id = self.request.query_params.get('user')
-            if user_id:
-                qs = qs.filter(user_id=user_id)
-
-        elif not is_teacher(self.request.user):
-            return qs.none()
-
+    def annotate_queryset(self, qs):
         return qs.annotate(
             total_hours=Sum('workloads__hours_count'),
             subgroups_count=Count('subgroups', distinct=True)
@@ -491,46 +363,23 @@ class StudyGroupViewSet(BaseScheduleViewSet):
             total_students=Sum("students_count"),
             avg_students=Avg("students_count"),
         )
-
         return Response(stats)
 
 
 class WorkloadViewSet(BaseScheduleViewSet):
     queryset = Workload.objects.select_related('study_group', 'teacher', 'subject').all().order_by('id')
     serializer_class = WorkloadSerializer
-    
+
     filter_params = {
         'teacher': 'teacher_id',
         'subject': 'subject_id',
         'group': 'study_group_id',
     }
 
-    def get_queryset(self):
-        qs = super().get_queryset()
+    def get_teacher_queryset(self, qs):
+        return qs.filter(teacher=self.request.user)
 
-        if not self.request.user.is_authenticated:
-            return qs.none()
-
-        if is_privileged(self.request.user):
-            user_id = self.request.query_params.get('user')
-
-            if user_id:
-                qs = qs.filter(user_id=user_id)
-        elif is_teacher(self.request.user):
-            qs = qs.filter(teacher=self.request.user)
-
-        else:
-            return qs.none()
-
-        for param, field in self.filter_params.items():
-            value = self.request.query_params.get(param)
-
-            if value:
-                try:
-                    qs = qs.filter(**{field: value})
-                except (ValueError, TypeError):
-                    continue
-
+    def annotate_queryset(self, qs):
         return qs.annotate(distributed_lessons=Count('lessons', distinct=True))
 
     @action(detail=False, methods=["GET"], url_path="stats")
@@ -538,14 +387,12 @@ class WorkloadViewSet(BaseScheduleViewSet):
         qs = self.get_queryset()
         total_planned = qs.aggregate(total=Sum('hours_count'))['total'] or 0
         total_distributed = Lesson.objects.filter(workload__in=qs).count()
-        
         stats = {
             'count': qs.count(),
             'planned': total_planned,
             'distributed': total_distributed,
             'unassigned': max(0, total_planned - total_distributed),
         }
-
         return Response(stats)
 
     @action(detail=False, methods=['get'])
@@ -555,9 +402,7 @@ class WorkloadViewSet(BaseScheduleViewSet):
             'teacher__profile',
             'subject',
         )
-
         headers = ['Группа', 'Учитель', 'Дисциплина', 'Часов по плану', 'Распределено', 'Остаток']
-
         rows = []
         for workload in qs:
             distributed = getattr(workload, 'distributed_lessons', 0)
@@ -569,7 +414,6 @@ class WorkloadViewSet(BaseScheduleViewSet):
                 distributed,
                 workload.hours_count - distributed,
             ])
-
         return build_xlsx_response(headers, rows, 'Нагрузки', 'workloads')
 
 
@@ -581,7 +425,6 @@ class LessonViewSet(BaseScheduleViewSet):
         'classroom',
         'bell_schedule'
     ).all().order_by('id')
-
     serializer_class = LessonSerializer
 
     filter_params = {
@@ -592,32 +435,8 @@ class LessonViewSet(BaseScheduleViewSet):
         'classroom': 'classroom_id',
     }
 
-    def get_queryset(self):
-        qs = super().get_queryset()
-        if not self.request.user.is_authenticated:
-            return qs.none()
-        
-        if is_privileged(self.request.user):
-            user_id = self.request.query_params.get('user')
-
-            if user_id:
-                qs = qs.filter(user_id=user_id)
-        elif is_teacher(self.request.user):
-            qs = qs.filter(workload__teacher=self.request.user)
-        else:
-            return qs.none()
-
-        for param, field in self.filter_params.items():
-            value = self.request.query_params.get(param)
-
-            if value:
-                try:
-                    qs = qs.filter(**{field: value})
-
-                except (ValueError, TypeError):
-                    continue
-
-        return qs
+    def get_teacher_queryset(self, qs):
+        return qs.filter(workload__teacher=self.request.user)
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
@@ -626,14 +445,12 @@ class LessonViewSet(BaseScheduleViewSet):
         test_count = qs.filter(is_test=True).count()
         teacher_conflicts = qs.values('week_day', 'bell_schedule', 'workload__teacher').annotate(c=Count('id')).filter(c__gt=1).count()
         group_conflicts = qs.values('week_day', 'bell_schedule', 'workload__study_group').annotate(c=Count('id')).filter(c__gt=1).count()
-        
         stats = {
             'count': total,
             'test_count': test_count,
             'teacher_conflicts': teacher_conflicts,
             'group_conflicts': group_conflicts,
         }
-
         return Response(stats)
 
     @action(detail=False, methods=['get'])
@@ -645,9 +462,7 @@ class LessonViewSet(BaseScheduleViewSet):
             'classroom',
             'bell_schedule',
         )
-
         headers = ['День недели', '№ урока', 'Время', 'Группа', 'Предмет', 'Учитель', 'Кабинет', 'Контрольная']
-
         week_days = dict(Lesson.WEEK_DAYS)
         rows = []
         for lesson in qs:
@@ -662,5 +477,4 @@ class LessonViewSet(BaseScheduleViewSet):
                 lesson.classroom.number,
                 'Да' if lesson.is_test else 'Нет',
             ])
-
         return build_xlsx_response(headers, rows, 'Расписание', 'lessons')

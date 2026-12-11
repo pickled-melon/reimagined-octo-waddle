@@ -1,43 +1,32 @@
 from rest_framework import serializers
 from django.db.models import Sum, Avg
 from schedule.models import *
-
 from datetime import datetime, date
+
 
 def user_full_name(user):
     if user is None:
         return '-'
-
     profile = getattr(user, 'profile', None)
     patronymic = profile.patronymic_name if profile else ''
     parts = [user.last_name, user.first_name, patronymic]
     full = ' '.join(p for p in parts if p).strip()
-
     return full or user.username
+
 
 def user_short_name(user):
     if user is None:
         return '-'
-
     profile = getattr(user, 'profile', None)
     patronymic = (profile.patronymic_name if profile else '') or ''
     initials = ''
-
     if user.first_name:
         initials += f'{user.first_name[0]}.'
-
     if patronymic:
         initials += f'{patronymic[0]}.'
-
     name = ' '.join(part for part in (user.last_name, initials) if part).strip()
-
     return name or user.username
 
-class StatsSerializer(serializers.Serializer):
-    count = serializers.IntegerField()
-    avg = serializers.FloatField(required=False)
-    max = serializers.IntegerField(required=False)
-    min = serializers.IntegerField(required=False)
 
 class ProfileSerializer(serializers.ModelSerializer):
     role_display = serializers.CharField(source='get_role_display', read_only=True)
@@ -55,32 +44,26 @@ class ProfileSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-
         if instance.user:
             data['first_name'] = instance.user.first_name
             data['last_name'] = instance.user.last_name
-        
         return data
 
     def update(self, instance, validated_data):
         first_name = validated_data.pop('first_name', None)
         last_name = validated_data.pop('last_name', None)
-
         if instance.user:
             changed = False
-
             if first_name is not None and instance.user.first_name != first_name:
                 instance.user.first_name = first_name
                 changed = True
-
             if last_name is not None and instance.user.last_name != last_name:
                 instance.user.last_name = last_name
                 changed = True
-
             if changed:
                 instance.user.save()
-
         return super().update(instance, validated_data)
+
 
 class ClassroomSerializer(serializers.ModelSerializer):
     user_display = serializers.SerializerMethodField(read_only=True)
@@ -109,10 +92,8 @@ class ClassroomSerializer(serializers.ModelSerializer):
         weekly = getattr(obj, 'weekly_lessons', 0)
         max_daily = self.context.get('max_daily_slots', 7)
         total = max_daily * 6
-
         if not total:
             return 0
-        
         return round(weekly / total * 100, 1)
 
     def get_teachers_count(self, obj):
@@ -135,20 +116,22 @@ class ClassroomSerializer(serializers.ModelSerializer):
             validated_data['user'] = self.context['request'].user
         return super().create(validated_data)
 
+
 class SubjectPictureSerializer(serializers.ModelSerializer):
     user_display = serializers.SerializerMethodField(read_only=True)
+
     class Meta:
         model = SubjectPicture
         fields = ['id', 'image', 'subject', 'user', 'user_display']
 
     def get_user_display(self, obj):
         return user_full_name(obj.user)
-    
+
     def create(self, validated_data):
         if 'request' in self.context:
             validated_data['user'] = self.context['request'].user
-
         return super().create(validated_data)
+
 
 class SubjectSerializer(serializers.ModelSerializer):
     classrooms = serializers.PrimaryKeyRelatedField(many=True, queryset=Classroom.objects.all(), required=False)
@@ -156,7 +139,6 @@ class SubjectSerializer(serializers.ModelSerializer):
     type_display = serializers.CharField(source='get_type_display', read_only=True)
     pictures = SubjectPictureSerializer(many=True, read_only=True)
     user_display = serializers.SerializerMethodField(read_only=True)
-    
     total_hours = serializers.SerializerMethodField()
     avg_difficulty = serializers.SerializerMethodField()
     classrooms_count = serializers.SerializerMethodField()
@@ -188,8 +170,8 @@ class SubjectSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         if 'request' in self.context:
             validated_data['user'] = self.context['request'].user
-        
         return super().create(validated_data)
+
 
 class StudyYearSerializer(serializers.ModelSerializer):
     user_display = serializers.SerializerMethodField(read_only=True)
@@ -200,8 +182,8 @@ class StudyYearSerializer(serializers.ModelSerializer):
     class Meta:
         model = StudyYear
         fields = [
-            'id', 'year', 'max_weekly_hours', 'max_daily_hours', 
-            'groups_count', 'avg_students', 'avg_difficulty', 
+            'id', 'year', 'max_weekly_hours', 'max_daily_hours',
+            'groups_count', 'avg_students', 'avg_difficulty',
             'user', 'user_display'
         ]
 
@@ -213,19 +195,17 @@ class StudyYearSerializer(serializers.ModelSerializer):
 
     def get_avg_students(self, obj):
         val = obj.groups.aggregate(avg=Avg('students_count'))['avg']
-
         return round(val) if val else 0
 
     def get_avg_difficulty(self, obj):
         val = obj.difficulties.aggregate(avg=Avg('points'))['avg']
-
         return round(val, 1) if val else 0
 
     def create(self, validated_data):
         if 'request' in self.context:
             validated_data['user'] = self.context['request'].user
-
         return super().create(validated_data)
+
 
 class BellScheduleSerializer(serializers.ModelSerializer):
     user_display = serializers.SerializerMethodField(read_only=True)
@@ -235,7 +215,7 @@ class BellScheduleSerializer(serializers.ModelSerializer):
     class Meta:
         model = BellSchedule
         fields = [
-            'id', 'lesson_number', 'start_time', 'end_time', 
+            'id', 'lesson_number', 'start_time', 'end_time',
             'duration_minutes', 'lessons_count', 'user', 'user_display'
         ]
 
@@ -246,7 +226,6 @@ class BellScheduleSerializer(serializers.ModelSerializer):
         start = datetime.combine(date.today(), obj.start_time)
         end = datetime.combine(date.today(), obj.end_time)
         delta = end - start
-
         return int(delta.total_seconds() // 60)
 
     def get_lessons_count(self, obj):
@@ -255,42 +234,41 @@ class BellScheduleSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         if 'request' in self.context:
             validated_data['user'] = self.context['request'].user
-
         return super().create(validated_data)
+
 
 class UserSubjectSerializer(serializers.ModelSerializer):
     user_display = serializers.SerializerMethodField()
     subject_display = serializers.CharField(source='subject.title', read_only=True)
     creator_display = serializers.SerializerMethodField(read_only=True)
-    
     assigned_hours = serializers.SerializerMethodField()
     assigned_groups = serializers.SerializerMethodField()
 
     class Meta:
         model = UserSubject
         fields = [
-            'id', 'user', 'subject', 'user_display', 'subject_display', 
+            'id', 'user', 'subject', 'user_display', 'subject_display',
             'creator', 'creator_display', 'assigned_hours', 'assigned_groups'
         ]
 
     def get_user_display(self, obj):
         return user_full_name(obj.user)
-        
+
     def get_creator_display(self, obj):
         return user_full_name(obj.creator)
-        
+
     def get_assigned_hours(self, obj):
         val = obj.user.workloads.filter(subject=obj.subject).aggregate(total=Sum('hours_count'))['total']
         return val or 0
-        
+
     def get_assigned_groups(self, obj):
         return obj.user.workloads.filter(subject=obj.subject).values('study_group').distinct().count()
 
     def create(self, validated_data):
         if 'request' in self.context:
             validated_data['creator'] = self.context['request'].user
-
         return super().create(validated_data)
+
 
 class DifficultySerializer(serializers.ModelSerializer):
     study_year_display = serializers.CharField(source='study_year.year', read_only=True)
@@ -308,23 +286,20 @@ class DifficultySerializer(serializers.ModelSerializer):
     def get_category(self, obj):
         if obj.points >= 8:
             return 'Высокая'
-
         if obj.points >= 5:
             return 'Средняя'
-
         return 'Низкая'
 
     def create(self, validated_data):
         if 'request' in self.context:
             validated_data['user'] = self.context['request'].user
-
         return super().create(validated_data)
+
 
 class StudyGroupSerializer(serializers.ModelSerializer):
     name = serializers.CharField(read_only=True)
     type_display = serializers.CharField(source='get_type_display', read_only=True)
     user_display = serializers.SerializerMethodField(read_only=True)
-    
     total_hours = serializers.SerializerMethodField()
     subgroups_count = serializers.SerializerMethodField()
     max_weekly_hours = serializers.IntegerField(source='study_year.max_weekly_hours', read_only=True)
@@ -333,7 +308,7 @@ class StudyGroupSerializer(serializers.ModelSerializer):
     class Meta:
         model = StudyGroup
         fields = [
-            'id', 'name', 'students_count', 'letter', 'type', 'type_display', 
+            'id', 'name', 'students_count', 'letter', 'type', 'type_display',
             'subgroup_number', 'parent', 'study_year', 'enrollment_year', 'user', 'user_display',
             'total_hours', 'subgroups_count', 'max_weekly_hours', 'load_percent'
         ]
@@ -343,41 +318,34 @@ class StudyGroupSerializer(serializers.ModelSerializer):
 
     def get_total_hours(self, obj):
         val = getattr(obj, 'total_hours', None)
-
         if val is not None:
             return val
-
         return obj.workloads.aggregate(total=Sum('hours_count'))['total'] or 0
 
     def get_subgroups_count(self, obj):
         val = getattr(obj, 'subgroups_count', None)
-
         if val is not None:
             return val
-        
         return obj.subgroups.count()
 
     def get_load_percent(self, obj):
         hours = self.get_total_hours(obj)
         max_h = obj.study_year.max_weekly_hours if obj.study_year else 0
-
         if not max_h:
             return 0
-
         return round(hours / max_h * 100, 1)
 
     def create(self, validated_data):
         if 'request' in self.context:
             validated_data['user'] = self.context['request'].user
-
         return super().create(validated_data)
+
 
 class WorkloadSerializer(serializers.ModelSerializer):
     study_group_display = serializers.CharField(source='study_group.name', read_only=True)
     teacher_display = serializers.SerializerMethodField()
     subject_display = serializers.CharField(source='subject.title', read_only=True)
     user_display = serializers.SerializerMethodField(read_only=True)
-    
     distributed_lessons = serializers.SerializerMethodField()
     unassigned_hours = serializers.SerializerMethodField()
     progress_percent = serializers.SerializerMethodField()
@@ -385,8 +353,8 @@ class WorkloadSerializer(serializers.ModelSerializer):
     class Meta:
         model = Workload
         fields = [
-            'id', 'hours_count', 'study_group', 'teacher', 'subject', 
-            'study_group_display', 'teacher_display', 'subject_display', 
+            'id', 'hours_count', 'study_group', 'teacher', 'subject',
+            'study_group_display', 'teacher_display', 'subject_display',
             'user', 'user_display', 'distributed_lessons', 'unassigned_hours', 'progress_percent'
         ]
 
@@ -401,22 +369,19 @@ class WorkloadSerializer(serializers.ModelSerializer):
 
     def get_unassigned_hours(self, obj):
         dist = self.get_distributed_lessons(obj)
-
         return max(0, obj.hours_count - dist)
 
     def get_progress_percent(self, obj):
         if not obj.hours_count:
             return 0
-
         dist = self.get_distributed_lessons(obj)
-
         return min(100, round(dist / obj.hours_count * 100, 1))
 
     def create(self, validated_data):
         if 'request' in self.context:
             validated_data['user'] = self.context['request'].user
-
         return super().create(validated_data)
+
 
 class LessonSerializer(serializers.ModelSerializer):
     classroom_display = serializers.CharField(source='classroom.number', read_only=True)
@@ -434,37 +399,30 @@ class LessonSerializer(serializers.ModelSerializer):
     class Meta:
         model = Lesson
         fields = [
-            'id', 'week_day', 'week_day_display', 'is_test', 'workload', 'classroom', 
-            'bell_schedule', 'workload_display', 'teacher_display', 'classroom_display', 
+            'id', 'week_day', 'week_day_display', 'is_test', 'workload', 'classroom',
+            'bell_schedule', 'workload_display', 'teacher_display', 'classroom_display',
             'bell_schedule_display', 'user', 'user_display',
             'teacher_id', 'study_group_id', 'subject_id', 'study_group_display', 'subject_display',
         ]
 
     def get_workload_display(self, obj):
         w = obj.workload
-
         if w is None:
             return '-'
-
         return f"{w.study_group.name} - {w.subject.title}"
 
     def get_teacher_display(self, obj):
         if obj.workload is None:
             return '-'
-
         return user_full_name(obj.workload.teacher)
 
     def get_bell_schedule_display(self, obj):
         b = obj.bell_schedule
-
         if b is None:
             return '-'
-
         time_str = f"{b.start_time:%H:%M}–{b.end_time:%H:%M}"
-
         if b.lesson_number <= 8:
             return f"{b.lesson_number}-й урок ({time_str})"
-
         return time_str
 
     def get_user_display(self, obj):
@@ -473,5 +431,4 @@ class LessonSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         if 'request' in self.context:
             validated_data['user'] = self.context['request'].user
-
         return super().create(validated_data)
