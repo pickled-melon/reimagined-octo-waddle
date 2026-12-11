@@ -286,7 +286,9 @@ class Command(BaseCommand):
         combos = set()
 
         for user in tqdm(users):
-            if user.profile.role in [Profile.Role.METHODIST, Profile.Role.HEAD_TEACHER]:
+            profile = getattr(user, 'profile', None)
+
+            if profile is None or profile.role != Profile.Role.TEACHER:
                 continue
 
             num_subjects = random.choices([1, 2, 3], weights=[0.6, 0.35, 0.05])[0]
@@ -294,18 +296,22 @@ class Command(BaseCommand):
 
             for subject in chosen_subjects:
                 key = (user.id, subject.id)
+
                 if key in combos:
                     continue
 
                 combos.add(key)
+
                 us = UserSubject.objects.create(
                     user=user,
                     subject=subject,
-                    creator=user
+                    creator=user,
                 )
+                
                 user_subjects.append(us)
-
+        
         return user_subjects
+
 
     def _create_difficulties(self, users, study_years, subjects):
         difficulty_table = {
