@@ -106,10 +106,8 @@ class ClassroomSerializer(serializers.ModelSerializer):
         return getattr(obj, 'subjects_count', 0)
 
     def get_daily_load(self, obj):
-        from django.db.models import Count
-        rows = Lesson.objects.filter(classroom=obj).values('week_day').annotate(c=Count('id'))
-        by_day = {r['week_day']: r['c'] for r in rows}
-        return {str(d): by_day.get(d, 0) for d in range(1, 7)}
+        dm = self.context.get('daily_load_map', {}).get(obj.id, {})
+        return {str(d): dm.get(str(d), 0) for d in range(1, 7)}
 
     def create(self, validated_data):
         if 'request' in self.context:
@@ -155,17 +153,16 @@ class SubjectSerializer(serializers.ModelSerializer):
         return user_full_name(obj.user)
 
     def get_total_hours(self, obj):
-        val = obj.workloads.aggregate(total=Sum('hours_count'))['total']
-        return val or 0
+        return getattr(obj, 'total_hours', 0)
 
     def get_avg_difficulty(self, obj):
         if obj.type == 'extracurricular':
             return None
-        val = obj.difficulties.aggregate(avg=Avg('points'))['avg']
+        val = getattr(obj, 'avg_difficulty', None)
         return round(val, 1) if val else 0
 
     def get_classrooms_count(self, obj):
-        return obj.classrooms.count()
+        return getattr(obj, 'classrooms_count', 0)
 
     def create(self, validated_data):
         if 'request' in self.context:
@@ -191,14 +188,14 @@ class StudyYearSerializer(serializers.ModelSerializer):
         return user_full_name(obj.user)
 
     def get_groups_count(self, obj):
-        return obj.groups.filter(type='group').count()
+        return getattr(obj, 'groups_count', 0)
 
     def get_avg_students(self, obj):
-        val = obj.groups.aggregate(avg=Avg('students_count'))['avg']
+        val = getattr(obj, 'avg_students', None)
         return round(val) if val else 0
 
     def get_avg_difficulty(self, obj):
-        val = obj.difficulties.aggregate(avg=Avg('points'))['avg']
+        val = getattr(obj, 'avg_difficulty', None)
         return round(val, 1) if val else 0
 
     def create(self, validated_data):
@@ -229,7 +226,7 @@ class BellScheduleSerializer(serializers.ModelSerializer):
         return int(delta.total_seconds() // 60)
 
     def get_lessons_count(self, obj):
-        return Lesson.objects.filter(bell_schedule__start_time=obj.start_time).count()
+        return getattr(obj, 'lessons_count', 0)
 
     def create(self, validated_data):
         if 'request' in self.context:
@@ -258,11 +255,10 @@ class UserSubjectSerializer(serializers.ModelSerializer):
         return user_full_name(obj.creator)
 
     def get_assigned_hours(self, obj):
-        val = obj.user.workloads.filter(subject=obj.subject).aggregate(total=Sum('hours_count'))['total']
-        return val or 0
+        return getattr(obj, 'assigned_hours', 0)
 
     def get_assigned_groups(self, obj):
-        return obj.user.workloads.filter(subject=obj.subject).values('study_group').distinct().count()
+        return getattr(obj, 'assigned_groups', 0)
 
     def create(self, validated_data):
         if 'request' in self.context:

@@ -1,12 +1,13 @@
 from django.conf import settings
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, include, re_path
 from django.conf.urls.static import static
 from rest_framework.routers import DefaultRouter
 
 from debug_toolbar.toolbar import debug_toolbar_urls
 
 from schedule.api import *
+from schedule.views import protected_media
 
 router = DefaultRouter()
 router.register('profile', ProfileViewSet, basename='profile')
@@ -24,6 +25,5 @@ router.register('lessons', LessonViewSet, basename='lessons')
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include(router.urls)),
-] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT) \
-  + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT) \
-  + debug_toolbar_urls()
+    re_path(r'^media/(?P<path>.*)$', protected_media, {'document_root': settings.MEDIA_ROOT}),
+] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT) + debug_toolbar_urls()

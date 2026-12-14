@@ -12,6 +12,18 @@ from django.contrib.auth import authenticate
 from django.db.models import Avg, Count, Max, Min, Sum
 from django.db.models.deletion import ProtectedError
 
+from django.db.models import (
+    Avg,
+    BigIntegerField,
+    Count,
+    Max,
+    Min,
+    OuterRef,
+    Subquery,
+    Sum,
+)
+from django.db.models.functions import Coalesce
+
 from schedule.models import *
 from schedule.permissions import (
     CanModify,
@@ -31,7 +43,7 @@ class BaseScheduleViewSet(viewsets.ModelViewSet):
     filter_params = None
 
     def get_permissions(self):
-        if self.action in ['create', 'update', 'partial_update', 'destroy', 'export']:
+        if self.action in ['create', 'update', 'partial_update', 'destroy']:
             return [IsAuthenticated(), CanModify(), TotpRequired()]
         return [IsAuthenticated(), IsPrivilegedOrTeacher()]
 
@@ -118,10 +130,9 @@ class ProfileViewSet(
         return qs
 
     @action(detail=False, methods=["GET"], url_path="stats")
-    def get_stats(self, request, *args, **kwargs):
+    def get_stats(self, request, *args, **kwargs):  
         stats = self.get_queryset().aggregate(count=Count("*"))
-        serializer = StatsSerializer(instance=stats)
-        return Response(serializer.data)
+        return Response(stats)
 
     @action(detail=False, url_path="me", methods=['GET'])
     def get_me(self, request, *args, **kwargs):
@@ -211,9 +222,30 @@ class ClassroomViewSet(BaseScheduleViewSet):
     def get_serializer_context(self):
         ctx = super().get_serializer_context()
         distinct_slots = BellSchedule.objects.values('start_time').distinct().count()
-        max_daily = distinct_slots or 7
-        ctx['max_daily_slots'] = max_daily
+        ctx['max_daily_slots'] = distinct_slots or 7
+        ctx['daily_load_map'] = getattr(self, '_daily_load_map', {})
         return ctx
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        target = page if page is not None else queryset
+
+        ids = [c.id for c in target]
+        daily_rows = (
+            Lesson.objects.filter(classroom_id__in=ids)
+            .values('classroom_id', 'week_day')
+            .annotate(c=Count('id'))
+        )
+        daily_map = {}
+        for r in daily_rows:
+            daily_map.setdefault(r['classroom_id'], {})[str(r['week_day'])] = r['c']
+        self._daily_load_map = daily_map
+
+        serializer = self.get_serializer(target, many=True)
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
+        return Response(serializer.data)
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
@@ -223,13 +255,27 @@ class ClassroomViewSet(BaseScheduleViewSet):
             max=Max("capacity"),
             min=Min("capacity"),
         )
-        serializer = StatsSerializer(instance=stats)
-        return Response(serializer.data)
+        return Response(stats)
 
 
 class SubjectViewSet(BaseScheduleViewSet):
     queryset = Subject.objects.prefetch_related('classrooms', 'groups', 'pictures').all().order_by('id')
     serializer_class = SubjectSerializer
+
+    def annotate_queryset(self, qs):
+        hours_sq = (
+            Workload.objects.filter(subject=OuterRef('pk'))
+            .values('subject').annotate(total=Sum('hours_count')).values('total')
+        )
+        avg_diff_sq = (
+            Difficulty.objects.filter(subject=OuterRef('pk'))
+            .values('subject').annotate(avg=Avg('points')).values('avg')
+        )
+        return qs.annotate(
+            total_hours=Coalesce(Subquery(hours_sq), 0, output_field=BigIntegerField()),
+            avg_difficulty=Subquery(avg_diff_sq),
+            classrooms_count=Count('classrooms', distinct=True),
+        )
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
@@ -255,13 +301,30 @@ class SubjectPictureViewSet(BaseScheduleViewSet):
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
         stats = self.get_queryset().aggregate(count=Count("*"))
-        serializer = StatsSerializer(instance=stats)
-        return Response(serializer.data)
-
+        return Response(stats)
 
 class StudyYearViewSet(BaseScheduleViewSet):
     queryset = StudyYear.objects.all().order_by('id')
     serializer_class = StudyYearSerializer
+
+    def annotate_queryset(self, qs):
+        groups_sq = (
+            StudyGroup.objects.filter(study_year=OuterRef('pk'), type='group')
+            .values('study_year').annotate(cnt=Count('id')).values('cnt')
+        )
+        avg_students_sq = (
+            StudyGroup.objects.filter(study_year=OuterRef('pk'))
+            .values('study_year').annotate(avg=Avg('students_count')).values('avg')
+        )
+        avg_diff_sq = (
+            Difficulty.objects.filter(study_year=OuterRef('pk'))
+            .values('study_year').annotate(avg=Avg('points')).values('avg')
+        )
+        return qs.annotate(
+            groups_count=Coalesce(Subquery(groups_sq), 0, output_field=BigIntegerField()),
+            avg_students=Subquery(avg_students_sq),
+            avg_difficulty=Subquery(avg_diff_sq),
+        )
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
@@ -281,6 +344,11 @@ class StudyYearViewSet(BaseScheduleViewSet):
 class BellScheduleViewSet(BaseScheduleViewSet):
     queryset = BellSchedule.objects.all().order_by('id')
     serializer_class = BellScheduleSerializer
+
+    def annotate_queryset(self, qs):
+        return qs.annotate(
+            lessons_count=Count('lessons', distinct=True)
+        )
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
@@ -311,6 +379,20 @@ class UserSubjectViewSet(BaseScheduleViewSet):
     serializer_class = UserSubjectSerializer
 
     author_filter_field = 'creator_id'
+
+    def annotate_queryset(self, qs):
+        hours_sq = (
+            Workload.objects.filter(user=OuterRef('user'), subject=OuterRef('subject'))
+            .values('user', 'subject').annotate(total=Sum('hours_count')).values('total')
+        )
+        groups_sq = (
+            Workload.objects.filter(user=OuterRef('user'), subject=OuterRef('subject'))
+            .values('user', 'subject').annotate(cnt=Count('study_group', distinct=True)).values('cnt')
+        )
+        return qs.annotate(
+            assigned_hours=Coalesce(Subquery(hours_sq), 0, output_field=BigIntegerField()),
+            assigned_groups=Coalesce(Subquery(groups_sq), 0, output_field=BigIntegerField()),
+        )
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
@@ -351,9 +433,21 @@ class StudyGroupViewSet(BaseScheduleViewSet):
     serializer_class = StudyGroupSerializer
 
     def annotate_queryset(self, qs):
+        hours_sq = (
+            Workload.objects.filter(study_group=OuterRef('pk'))
+            .values('study_group')
+            .annotate(total=Sum('hours_count'))
+            .values('total')
+        )
+        subgroups_sq = (
+            StudyGroup.objects.filter(parent=OuterRef('pk'))
+            .values('parent')
+            .annotate(cnt=Count('id'))
+            .values('cnt')
+        )
         return qs.annotate(
-            total_hours=Sum('workloads__hours_count'),
-            subgroups_count=Count('subgroups', distinct=True)
+            total_hours=Coalesce(Subquery(hours_sq), 0, output_field=BigIntegerField()),
+            subgroups_count=Coalesce(Subquery(subgroups_sq), 0, output_field=BigIntegerField()),
         )
 
     @action(detail=False, methods=["GET"], url_path="stats")
