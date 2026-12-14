@@ -1,5 +1,6 @@
 import time
 import pyotp
+from datetime import datetime, date
 from rest_framework import mixins, viewsets, serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -9,50 +10,47 @@ from django.contrib.auth.models import User
 from django.contrib.auth import logout as django_logout
 from django.contrib.auth import login as django_login
 from django.contrib.auth import authenticate
-from django.db.models import Avg, Count, Max, Min, Sum
-from django.db.models.deletion import ProtectedError
-
 from django.db.models import (
-    Avg,
-    BigIntegerField,
-    Count,
-    Max,
-    Min,
-    OuterRef,
-    Subquery,
-    Sum,
+    Avg, BigIntegerField, Count, Max, Min, OuterRef, Subquery, Sum,
 )
+from django.db.models.deletion import ProtectedError
 from django.db.models.functions import Coalesce
-
 from schedule.models import *
 from schedule.permissions import (
-    CanModify,
-    IsPrivilegedOrTeacher,
-    TotpRequired,
-    is_privileged,
-    is_teacher,
+    CanModify, IsPrivilegedOrTeacher, TotpRequired,
+    is_privileged, is_teacher,
 )
 from schedule.serializers import *
 from schedule.export_utils import build_xlsx_response
-from datetime import datetime, date
+
+
+def user_short_name(user):
+    if user is None:
+        return '-'
+    profile = getattr(user, 'profile', None)
+    patronymic = (profile.patronymic_name if profile else '') or ''
+    initials = ''
+    if user.first_name:
+        initials += f'{user.first_name[0]}.'
+    if patronymic:
+        initials += f'{patronymic[0]}.'
+    name = ' '.join(part for part in (user.last_name, initials) if part).strip()
+    return name or user.username
 
 
 class BaseScheduleViewSet(viewsets.ModelViewSet):
     author_filter_field = 'user_id'
-
     filter_params = None
 
     def get_permissions(self):
-        if self.action in ['create', 'update', 'partial_update', 'destroy']:
+        if self.action in ['create', 'update', 'partial_update', 'destroy', 'export']:
             return [IsAuthenticated(), CanModify(), TotpRequired()]
         return [IsAuthenticated(), IsPrivilegedOrTeacher()]
 
     def get_queryset(self):
         qs = super().get_queryset()
-
         if not self.request.user.is_authenticated:
             return qs.none()
-
         if is_privileged(self.request.user):
             user_id = self.request.query_params.get('user')
             if user_id:
@@ -61,7 +59,6 @@ class BaseScheduleViewSet(viewsets.ModelViewSet):
             qs = self.get_teacher_queryset(qs)
         else:
             return qs.none()
-
         qs = self.apply_query_filters(qs)
         return self.annotate_queryset(qs)
 
@@ -107,11 +104,11 @@ class ProfileViewSet(
     serializer_class = ProfileSerializer
 
     def get_permissions(self):
-        if self.action == 'login':
+        if self.action in ['login', 'register']:
             return []
         if self.action in ['update', 'partial_update']:
             return [IsAuthenticated(), CanModify(), TotpRequired()]
-        if self.action in ['get_me', 'logout', 'refresh_totp', 'validate_totp']:
+        if self.action in ['get_me', 'logout', 'refresh_totp', 'validate_totp', 'logout_totp']:
             return [IsAuthenticated()]
         if self.action in ['get_all']:
             return [IsAuthenticated(), CanModify()]
@@ -130,7 +127,7 @@ class ProfileViewSet(
         return qs
 
     @action(detail=False, methods=["GET"], url_path="stats")
-    def get_stats(self, request, *args, **kwargs):  
+    def get_stats(self, request, *args, **kwargs):
         stats = self.get_queryset().aggregate(count=Count("*"))
         return Response(stats)
 
@@ -170,6 +167,16 @@ class ProfileViewSet(
             return Response({'success': True}, status=200)
         return Response({'success': False}, status=403)
 
+    @action(detail=False, url_path="register", methods=['POST'])
+    def register(self, *args, **kwargs):
+        username = self.request.data.get('username')
+        password = self.request.data.get('password')
+        if User.objects.filter(username=username).exists():
+            return Response({'error': 'Пользователь существует'}, status=400)
+        user = User.objects.create_user(username=username, password=password)
+        django_login(self.request, user)
+        return Response({'success': True}, status=201)
+
     @action(detail=False, url_path="all", methods=['GET'])
     def get_all(self, request, *args, **kwargs):
         users = User.objects.all().values(
@@ -187,24 +194,27 @@ class ProfileViewSet(
         url = k.provisioning_uri(name=request.user.username, issuer_name="Школьное расписание")
         return Response({"url": url})
 
-    @action(detail=False, url_path="validate-totp", methods=["POST"])
+    @action(detail=False, url_path="validate-totp", methods=["POST"], permission_classes=[IsAuthenticated])
     def validate_totp(self, request, *args, **kwargs):
         class InnerSerializer(serializers.Serializer):
             key = serializers.CharField()
-
         serializer = InnerSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         if not request.user.profile.totp_key:
             return Response({'error': 'Сначала сгенерируйте код'}, status=400)
-
         k = pyotp.totp.TOTP(request.user.profile.totp_key)
         if k.verify(serializer.validated_data['key'], valid_window=0):
             request.session["totp_activated"] = True
             request.session['totp_timeout'] = int(time.time()) + 600
             return Response({'status': 'ok'})
-
         request.session["totp_activated"] = False
         return Response({'status': 'restricted'})
+
+    @action(detail=False, url_path="logout-totp", methods=['POST'], permission_classes=[IsAuthenticated])
+    def logout_totp(self, request, *args, **kwargs):
+        request.session.pop('totp_activated', None)
+        request.session.pop('totp_timeout', None)
+        return Response({'status': 'ok'})
 
 
 class ClassroomViewSet(BaseScheduleViewSet):
@@ -230,7 +240,6 @@ class ClassroomViewSet(BaseScheduleViewSet):
         queryset = self.filter_queryset(self.get_queryset())
         page = self.paginate_queryset(queryset)
         target = page if page is not None else queryset
-
         ids = [c.id for c in target]
         daily_rows = (
             Lesson.objects.filter(classroom_id__in=ids)
@@ -241,7 +250,6 @@ class ClassroomViewSet(BaseScheduleViewSet):
         for r in daily_rows:
             daily_map.setdefault(r['classroom_id'], {})[str(r['week_day'])] = r['c']
         self._daily_load_map = daily_map
-
         serializer = self.get_serializer(target, many=True)
         if page is not None:
             return self.get_paginated_response(serializer.data)
@@ -303,6 +311,7 @@ class SubjectPictureViewSet(BaseScheduleViewSet):
         stats = self.get_queryset().aggregate(count=Count("*"))
         return Response(stats)
 
+
 class StudyYearViewSet(BaseScheduleViewSet):
     queryset = StudyYear.objects.all().order_by('id')
     serializer_class = StudyYearSerializer
@@ -357,13 +366,11 @@ class BellScheduleViewSet(BaseScheduleViewSet):
         total_lessons = Lesson.objects.filter(bell_schedule__in=qs).count()
         unique_times = qs.values('start_time').distinct().count()
         avg_lessons_per_slot = round(total_lessons / unique_times, 1) if unique_times else 0
-
         durations = []
         for b in qs:
             start = datetime.combine(date.today(), b.start_time)
             end = datetime.combine(date.today(), b.end_time)
             durations.append((end - start).total_seconds() / 60)
-
         avg_duration = round(sum(durations) / count, 1) if count else 0
         stats = {
             'count': count,
@@ -377,7 +384,6 @@ class BellScheduleViewSet(BaseScheduleViewSet):
 class UserSubjectViewSet(BaseScheduleViewSet):
     queryset = UserSubject.objects.select_related('user', 'subject').all().order_by('id')
     serializer_class = UserSubjectSerializer
-
     author_filter_field = 'creator_id'
 
     def annotate_queryset(self, qs):
@@ -463,7 +469,6 @@ class StudyGroupViewSet(BaseScheduleViewSet):
 class WorkloadViewSet(BaseScheduleViewSet):
     queryset = Workload.objects.select_related('study_group', 'teacher', 'subject').all().order_by('id')
     serializer_class = WorkloadSerializer
-
     filter_params = {
         'teacher': 'teacher_id',
         'subject': 'subject_id',
@@ -520,7 +525,6 @@ class LessonViewSet(BaseScheduleViewSet):
         'bell_schedule'
     ).all().order_by('id')
     serializer_class = LessonSerializer
-
     filter_params = {
         'week_day': 'week_day',
         'teacher': 'workload__teacher_id',
