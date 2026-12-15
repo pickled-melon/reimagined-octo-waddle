@@ -63,10 +63,6 @@ const useProfileStore = defineStore('profileStore', () => {
         }
     }
 
-    function markOtpInactive() {
-        otpActive.value = false;
-    }
-
     function checkOtpBeforeAction(router) {
         if (!isAuthenticated.value) return true;
         if (!isSuperuser.value && userRole.value !== 1) return true;
@@ -94,7 +90,6 @@ const useProfileStore = defineStore('profileStore', () => {
         login,
         logout,
         verifyOtp,
-        markOtpInactive,
         checkOtpBeforeAction,
     }
 })
