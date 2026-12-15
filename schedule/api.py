@@ -43,8 +43,12 @@ class BaseScheduleViewSet(viewsets.ModelViewSet):
     filter_params = None
 
     def get_permissions(self):
-        if self.action in ['create', 'update', 'partial_update', 'destroy', 'export']:
+        if self.action in ['create', 'update', 'partial_update', 'destroy']:
             return [IsAuthenticated(), CanModify(), TotpRequired()]
+        
+        if self.action == 'export':
+            return [IsAuthenticated(), CanModify()]
+            
         return [IsAuthenticated(), IsPrivilegedOrTeacher()]
 
     def get_queryset(self):
