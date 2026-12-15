@@ -1,118 +1,163 @@
-@startuml "Модель данных в нотации Мартина"
+@startuml "Физическая модель данных в нотации Джеймса Мартина"
+
+hide circle
+skinparam linetype ortho
 
 entity "User" as user {
-    * id : integer <<PK>>
+    * id : bigint <<PK>>
     --
-    * last_name : text
-    * first_name : text
-    patronymic_name : text
+    * username : varchar(150) <<UQ>>
+    * password : varchar(128)
+    * first_name : varchar(150)
+    * last_name : varchar(150)
+    * email : varchar(254)
+    * is_superuser : boolean
+    * is_staff : boolean
+    * is_active : boolean
+    * date_joined : timestamp
+    last_login : timestamp
 }
 
-entity "Teacher" as teacher {
-    * id : integer <<PK>>
-    * user_id : integer <<FK, UNIQUE>>
+entity "Profile" as profile {
+    * id : bigint <<PK>>
+    user_id : bigint <<FK, UQ>>
+    --
+    patronymic_name : varchar(100)
+    * role : integer
+    totp_key : text
 }
 
 entity "StudyYear" as year {
-    * id : integer <<PK>>
+    * id : bigint <<PK>>
+    user_id : bigint <<FK>>
     --
-    * year : integer
+    * year : smallint <<UQ>>
     * max_weekly_hours : integer
     * max_daily_hours : integer
 }
 
 entity "StudyGroup" as group {
-    * id : integer <<PK>>
-    * study_year_id : integer <<FK>>
-    * parent_id : integer <<FK, NULL>>
+    * id : bigint <<PK>>
+    * study_year_id : bigint <<FK, UQ, PROTECT>>
+    parent_id : bigint <<FK>>
+    user_id : bigint <<FK>>
     --
-    * name : text
+    name : varchar(50) <<UQ>>
     * students_count : integer
-    letter : char
-    * type : text
-    subgroup_number : char
+    letter : varchar(1)
+    * type : varchar(9)
+    subgroup_number : varchar(6)
+    enrollment_year : smallint
 }
 
 entity "Subject" as subject {
-    * id : integer <<PK>>
+    * id : bigint <<PK>>
+    user_id : bigint <<FK>>
     --
-    * title : text
-    * type : text
+    * title : varchar(200) <<UQ>>
+    * type : varchar(20)
 }
 
 entity "Classroom" as classroom {
-    * id : integer <<PK>>
+    * id : bigint <<PK>>
+    user_id : bigint <<FK>>
     --
-    * number : text
+    * number : varchar(10) <<UQ>>
     * capacity : integer
+    picture : varchar(100)
 }
 
 entity "BellSchedule" as bell {
-    * id : integer <<PK>>
+    * id : bigint <<PK>>
+    user_id : bigint <<FK>>
     --
-    * lesson_number : integer
+    * lesson_number : smallint <<UQ>>
     * start_time : time
     * end_time : time
 }
 
-entity "Workload" as workload {
-    * id : integer <<PK>>
-    * teacher_id : integer <<FK>>
-    * subject_id : integer <<FK>>
-    * study_group_id : integer <<FK>>
-    --
-    * hours_count : integer
-}
-
-entity "Lesson" as lesson {
-    * id : integer <<PK>>
-    * workload_id : integer <<FK>>
-    * classroom_id : integer <<FK>>
-    * bell_schedule_id : integer <<FK>>
-    --
-    * week_day : integer
-    * is_test : boolean
+entity "UserSubject" as user_subject {
+    * id : bigint <<PK>>
+    * user_id : bigint <<FK, UQ>>
+    * subject_id : bigint <<FK, UQ>>
+    creator_id : bigint <<FK>>
 }
 
 entity "Difficulty" as difficulty {
-    * study_year_id : integer <<FK>>
-    * subject_id : integer <<FK>>
+    * id : bigint <<PK>>
+    * study_year_id : bigint <<FK, UQ>>
+    * subject_id : bigint <<FK, UQ>>
+    user_id : bigint <<FK>>
     --
-    * points : integer
+    * points : smallint
 }
 
-entity "TeacherSubject" as teacher_subject {
-    * teacher_id : integer <<FK>>
-    * subject_id : integer <<FK>>
+entity "Workload" as workload {
+    * id : bigint <<PK>>
+    * study_group_id : bigint <<FK, UQ>>
+    * teacher_id : bigint <<FK, UQ>>
+    * subject_id : bigint <<FK, UQ, PROTECT>>
+    user_id : bigint <<FK>>
+    --
+    * hours_count : smallint
+}
+
+entity "Lesson" as lesson {
+    * id : bigint <<PK>>
+    * workload_id : bigint <<FK>>
+    * classroom_id : bigint <<FK, UQ, PROTECT>>
+    * bell_schedule_id : bigint <<FK, UQ, PROTECT>>
+    user_id : bigint <<FK>>
+    --
+    * week_day : smallint <<UQ>>
+    * is_test : boolean
+}
+
+entity "SubjectPicture" as subject_picture {
+    * id : bigint <<PK>>
+    * subject_id : bigint <<FK>>
+    user_id : bigint <<FK>>
+    --
+    * image : varchar(100)
 }
 
 entity "SubjectClassroom" as subject_classroom {
-    * subject_id : integer <<FK>>
-    * classroom_id : integer <<FK>>
+    * id : bigint <<PK>>
+    * subject_id : bigint <<FK, UQ>>
+    * classroom_id : bigint <<FK, UQ>>
 }
 
+entity "SubjectGroup" as subject_group {
+    * id : bigint <<PK>>
+    * subject_id : bigint <<FK, UQ>>
+    * study_group_id : bigint <<FK, UQ>>
+}
 
-user |o--|| teacher
+user |o--o| profile
 
-teacher ||--o{ workload
-subject ||--o{ workload
-group ||--o{ workload
-
-workload ||--o{ lesson
-classroom ||--o{ lesson
-bell ||--o{ lesson
-
-group |o--o{ group
+user ||--o{ user_subject
+subject ||--o{ user_subject
 
 year ||--o{ group
+group |o--o{ group : parent
 
 year ||--o{ difficulty
 subject ||--o{ difficulty
 
-teacher ||--o{ teacher_subject
-subject ||--o{ teacher_subject
+subject ||--o{ subject_picture
 
 subject ||--o{ subject_classroom
 classroom ||--o{ subject_classroom
+
+subject ||--o{ subject_group
+group ||--o{ subject_group
+
+group ||--o{ workload
+subject ||--o{ workload
+user ||--o{ workload : teacher
+
+workload ||--o{ lesson
+classroom ||--o{ lesson
+bell ||--o{ lesson
 
 @enduml
