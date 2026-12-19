@@ -16,6 +16,17 @@ class BaseTestCase(TestCase):
         self.client.force_authenticate(user=self.user)
 
 
+class ProfileViewSetTestCase(BaseTestCase):
+    def test_register_endpoint_removed(self):
+        client = APIClient()
+        r = client.post('/api/profile/register/', {
+            'username': 'newuser',
+            'password': 'newpass123',
+        })
+        assert r.status_code in (403, 404)
+        assert not User.objects.filter(username='newuser').exists()
+
+
 class ClassroomViewSetTestCase(BaseTestCase):
     def test_get_list(self):
         classroom = baker.make('schedule.Classroom', number=seq('room-'))
