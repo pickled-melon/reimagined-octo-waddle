@@ -19,15 +19,6 @@ const studyYears = ref([]);
 const itemToAdd = ref({});
 const itemToEdit = ref({});
 
-const GROUP_TYPES = [
-  { value: 'group', label: 'Группа' },
-  { value: 'subgroup', label: 'Подгруппа' },
-];
-const SUBGROUP_NUMBERS = [
-  { value: 'first', label: '1' },
-  { value: 'second', label: '2' },
-];
-
 async function fetchStudyYears() {
   const r = await axios.get('/api/study-years/?page_size=1000');
   studyYears.value = r.data.results;
@@ -103,22 +94,9 @@ onBeforeMount(async () => {
                 <label class="form-label">Кол-во человек</label>
                 <input type="number" class="form-control" v-model="itemToAdd.students_count" required />
               </div>
-              <div class="col-md-1">
-                <label class="form-label">Литера</label>
-                <input class="form-control" maxlength="1" v-model="itemToAdd.letter" />
-              </div>
               <div class="col-md-2">
-                <label class="form-label">Тип</label>
-                <select class="form-select" v-model="itemToAdd.type">
-                  <option v-for="t in GROUP_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option>
-                </select>
-              </div>
-              <div class="col-md-1">
-                <label class="form-label">№ подгруппы</label>
-                <select class="form-select" v-model="itemToAdd.subgroup_number">
-                  <option value="">—</option>
-                  <option v-for="n in SUBGROUP_NUMBERS" :key="n.value" :value="n.value">{{ n.label }}</option>
-                </select>
+                <label class="form-label">Литера</label>
+                <input class="form-control" maxlength="1" v-model="itemToAdd.letter" required />
               </div>
               <div class="col-md-2">
                 <label class="form-label">Год</label>
@@ -147,10 +125,8 @@ onBeforeMount(async () => {
             <tr>
               <th>Название</th>
               <th>Человек</th>
-              <th>Тип</th>
               <th>Год</th>
               <th>Год набора</th>
-              <th>Подгруппы</th>
               <th>План. нагрузка</th>
               <th>Автор</th>
               <th class="text-end">Действия</th>
@@ -160,20 +136,9 @@ onBeforeMount(async () => {
             <tr v-for="item in items" :key="item.id">
               <td class="fw-semibold">{{ item.name }}</td>
               <td>{{ item.students_count }}</td>
-              <td>
-                <span class="badge rounded-pill" :class="item.type === 'group' ? 'text-bg-primary' : 'text-bg-secondary'">
-                  {{ item.type_display }}
-                </span>
-              </td>
               <td>{{ item.study_year }}</td>
               <td>
                 <span v-if="item.enrollment_year">{{ item.enrollment_year }}</span>
-                <span v-else class="text-muted">—</span>
-              </td>
-              <td>
-                <span v-if="item.subgroups_count > 0" class="badge text-bg-light border">
-                  <i class="bi bi-diagram-3 me-1"></i>{{ item.subgroups_count }}
-                </span>
                 <span v-else class="text-muted">—</span>
               </td>
               <td style="min-width: 120px;">

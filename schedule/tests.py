@@ -277,7 +277,7 @@ class StudyGroupViewSetTestCase(BaseTestCase):
         self.year = baker.make('schedule.StudyYear', year=7, max_weekly_hours=32, max_daily_hours=7)
 
     def test_get_list(self):
-        group = baker.make('schedule.StudyGroup', study_year=self.year, letter='А', type='group')
+        group = baker.make('schedule.StudyGroup', study_year=self.year, letter='А')
         r = self.client.get('/api/study-groups/')
         data = r.json()
         assert len(data['results']) == 1
@@ -289,26 +289,20 @@ class StudyGroupViewSetTestCase(BaseTestCase):
         r = self.client.post('/api/study-groups/', {
             'students_count': 28,
             'letter': 'Б',
-            'type': 'group',
             'study_year': self.year.id,
         })
         assert r.status_code == 201
         assert StudyGroup.objects.filter(name='7Б').exists()
 
-    def test_create_subgroup(self):
-        parent = baker.make('schedule.StudyGroup', study_year=self.year, letter='А', type='group')
+    def test_create_study_group_without_letter(self):
         r = self.client.post('/api/study-groups/', {
-            'students_count': 14,
-            'type': 'subgroup',
-            'subgroup_number': 'first',
-            'parent': parent.id,
+            'students_count': 28,
             'study_year': self.year.id,
         })
-        assert r.status_code == 201
-        assert StudyGroup.objects.filter(name='7А-1').exists()
+        assert r.status_code == 400
 
     def test_update_study_group(self):
-        group = baker.make('schedule.StudyGroup', study_year=self.year, letter='А', type='group')
+        group = baker.make('schedule.StudyGroup', study_year=self.year, letter='А')
         r = self.client.patch(f'/api/study-groups/{group.id}/', {
             'students_count': 30,
         })
@@ -319,7 +313,7 @@ class StudyGroupViewSetTestCase(BaseTestCase):
     def test_delete_study_group(self):
         letters = ['А', 'Б', 'В', 'Г', 'Д']
         groups = [
-            baker.make('schedule.StudyGroup', study_year=self.year, letter=letter, type='group')
+            baker.make('schedule.StudyGroup', study_year=self.year, letter=letter)
             for letter in letters
         ]
         r = self.client.get('/api/study-groups/')
@@ -336,7 +330,7 @@ class WorkloadViewSetTestCase(BaseTestCase):
     def setUp(self):
         super().setUp()
         self.year = baker.make('schedule.StudyYear', year=7, max_weekly_hours=32, max_daily_hours=7)
-        self.group = baker.make('schedule.StudyGroup', study_year=self.year, letter='А', type='group')
+        self.group = baker.make('schedule.StudyGroup', study_year=self.year, letter='А')
         self.subject = baker.make('schedule.Subject', title=seq('wl-subject-'))
         self.teacher = baker.make(User)
 
@@ -389,7 +383,7 @@ class LessonViewSetTestCase(BaseTestCase):
     def setUp(self):
         super().setUp()
         self.year = baker.make('schedule.StudyYear', year=7, max_weekly_hours=32, max_daily_hours=7)
-        self.group = baker.make('schedule.StudyGroup', study_year=self.year, letter='А', type='group')
+        self.group = baker.make('schedule.StudyGroup', study_year=self.year, letter='А')
         self.subject = baker.make('schedule.Subject', title=seq('lesson-subject-'))
         self.teacher = baker.make(User)
         self.workload = baker.make('schedule.Workload', study_group=self.group, teacher=self.teacher, subject=self.subject)

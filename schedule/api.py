@@ -322,7 +322,7 @@ class StudyYearViewSet(BaseScheduleViewSet):
 
     def annotate_queryset(self, qs):
         groups_sq = (
-            StudyGroup.objects.filter(study_year=OuterRef('pk'), type='group')
+            StudyGroup.objects.filter(study_year=OuterRef('pk'))
             .values('study_year').annotate(cnt=Count('id')).values('cnt')
         )
         avg_students_sq = (
@@ -343,7 +343,7 @@ class StudyYearViewSet(BaseScheduleViewSet):
     def get_stats(self, request, *args, **kwargs):
         qs = self.get_queryset()
         count = qs.count()
-        total_groups = StudyGroup.objects.filter(study_year__in=qs, type='group').count()
+        total_groups = StudyGroup.objects.filter(study_year__in=qs).count()
         avg_groups = round(total_groups / count, 1) if count else 0
         stats = qs.aggregate(
             avg_weekly=Avg("max_weekly_hours"),
@@ -439,7 +439,7 @@ class DifficultyViewSet(BaseScheduleViewSet):
 
 
 class StudyGroupViewSet(BaseScheduleViewSet):
-    queryset = StudyGroup.objects.select_related('study_year', 'parent').all().order_by('id')
+    queryset = StudyGroup.objects.select_related('study_year').all().order_by('id')
     serializer_class = StudyGroupSerializer
 
     def annotate_queryset(self, qs):
@@ -449,15 +449,8 @@ class StudyGroupViewSet(BaseScheduleViewSet):
             .annotate(total=Sum('hours_count'))
             .values('total')
         )
-        subgroups_sq = (
-            StudyGroup.objects.filter(parent=OuterRef('pk'))
-            .values('parent')
-            .annotate(cnt=Count('id'))
-            .values('cnt')
-        )
         return qs.annotate(
             total_hours=Coalesce(Subquery(hours_sq), 0, output_field=BigIntegerField()),
-            subgroups_count=Coalesce(Subquery(subgroups_sq), 0, output_field=BigIntegerField()),
         )
 
     @action(detail=False, methods=["GET"], url_path="stats")

@@ -234,7 +234,6 @@ class Command(BaseCommand):
                 group = StudyGroup.objects.create(
                     students_count=random.randint(20, 28),
                     letter=letter,
-                    type='group',
                     study_year=year,
                     enrollment_year=2026 - year.year + 1,
                     user=random.choice(users)

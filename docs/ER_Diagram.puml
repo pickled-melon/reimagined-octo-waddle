@@ -39,14 +39,11 @@ entity "StudyYear" as year {
 entity "StudyGroup" as group {
     * id : bigint <<PK>>
     * study_year_id : bigint <<FK, UQ, PROTECT>>
-    parent_id : bigint <<FK>>
     user_id : bigint <<FK>>
     --
     name : varchar(50) <<UQ>>
     * students_count : integer
     letter : varchar(1)
-    * type : varchar(9)
-    subgroup_number : varchar(6)
     enrollment_year : smallint
 }
 
@@ -139,7 +136,6 @@ user ||--o{ user_subject
 subject ||--o{ user_subject
 
 year ||--o{ group
-group |o--o{ group : parent
 
 year ||--o{ difficulty
 subject ||--o{ difficulty

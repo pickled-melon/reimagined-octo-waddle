@@ -128,20 +128,9 @@ class Difficulty(models.Model):
 
 class StudyGroup(models.Model):
     user = models.ForeignKey("auth.User", verbose_name="Пользователь", on_delete=models.CASCADE, null=True, blank=True)
-    GROUP_TYPES = [
-        ('group', 'Группа'),
-        ('subgroup', 'Подгруппа'),
-    ]
-    SUBGROUP_NUMBERS = [
-        ('first', '1'),
-        ('second', '2'),
-    ]
     name = models.CharField(max_length=50, unique=False, blank=True, editable=False, verbose_name="Название")
     students_count = models.PositiveIntegerField(verbose_name="Количество человек")
     letter = models.CharField(max_length=1, blank=True, verbose_name="Литера")
-    type = models.CharField(max_length=9, choices=GROUP_TYPES, default='group', verbose_name="Тип")
-    subgroup_number = models.CharField(max_length=6, choices=SUBGROUP_NUMBERS, blank=True, verbose_name="Номер подгруппы")
-    parent = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='subgroups', verbose_name="Родительская группа")
     study_year = models.ForeignKey(StudyYear, on_delete=models.PROTECT, related_name='groups', verbose_name="Год обучения")
     enrollment_year = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Год набора")
 
@@ -151,18 +140,11 @@ class StudyGroup(models.Model):
         unique_together = ('name', 'study_year')
 
     def _build_name(self):
-        if self.type == 'subgroup':
-            if not self.parent_id:
-                raise ValueError("У подгруппы обязательно должна быть родительская группа")
-            if not self.subgroup_number:
-                raise ValueError("У подгруппы обязательно должен быть указан номер")
-            return f"{self.parent.name}-{self.get_subgroup_number_display()}"
-        else:
-            if not self.study_year_id:
-                raise ValueError("У группы обязательно должен быть указан год обучения")
-            if not self.letter:
-                raise ValueError("У группы обязательно должна быть указана литера")
-            return f"{self.study_year.year}{self.letter}"
+        if not self.study_year_id:
+            raise ValueError("У группы обязательно должен быть указан год обучения")
+        if not self.letter:
+            raise ValueError("У группы обязательно должна быть указана литера")
+        return f"{self.study_year.year}{self.letter}"
 
     def save(self, *args, **kwargs):
         self.name = self._build_name()

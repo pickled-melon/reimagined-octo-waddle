@@ -294,19 +294,17 @@ class DifficultySerializer(serializers.ModelSerializer):
 
 class StudyGroupSerializer(serializers.ModelSerializer):
     name = serializers.CharField(read_only=True)
-    type_display = serializers.CharField(source='get_type_display', read_only=True)
+    letter = serializers.CharField(max_length=1, required=True, allow_blank=False)
     user_display = serializers.SerializerMethodField(read_only=True)
     total_hours = serializers.SerializerMethodField()
-    subgroups_count = serializers.SerializerMethodField()
     max_weekly_hours = serializers.IntegerField(source='study_year.max_weekly_hours', read_only=True)
     load_percent = serializers.SerializerMethodField()
 
     class Meta:
         model = StudyGroup
         fields = [
-            'id', 'name', 'students_count', 'letter', 'type', 'type_display',
-            'subgroup_number', 'parent', 'study_year', 'enrollment_year', 'user', 'user_display',
-            'total_hours', 'subgroups_count', 'max_weekly_hours', 'load_percent'
+            'id', 'name', 'students_count', 'letter', 'study_year', 'enrollment_year',
+            'user', 'user_display', 'total_hours', 'max_weekly_hours', 'load_percent'
         ]
 
     def get_user_display(self, obj):
@@ -317,12 +315,6 @@ class StudyGroupSerializer(serializers.ModelSerializer):
         if val is not None:
             return val
         return obj.workloads.aggregate(total=Sum('hours_count'))['total'] or 0
-
-    def get_subgroups_count(self, obj):
-        val = getattr(obj, 'subgroups_count', None)
-        if val is not None:
-            return val
-        return obj.subgroups.count()
 
     def get_load_percent(self, obj):
         hours = self.get_total_hours(obj)
