@@ -453,12 +453,6 @@ onBeforeMount(async () => {
 </template>
 
 <style scoped>
-.sticky-top {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-}
-
 .filter-cell {
   cursor: pointer;
 }

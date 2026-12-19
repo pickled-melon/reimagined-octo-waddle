@@ -195,10 +195,3 @@ onBeforeMount(async () => {
   </CrudPage>
 </template>
 
-<style scoped>
-.sticky-top {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-}
-</style>
