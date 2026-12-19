@@ -36,13 +36,6 @@ const SUBJECT_TYPES = [
   { value: 'extracurricular', label: 'Внеурочный' },
 ];
 
-function difficultyBadgeClass(score) {
-  if (!score) return 'text-bg-light border text-dark';
-  if (score >= 8) return 'text-bg-danger';
-  if (score >= 5) return 'text-bg-warning';
-  return 'text-bg-success';
-}
-
 function groupName(id) {
   const group = groups.value.find(g => g.id === id);
   return group ? group.name : id;
@@ -173,7 +166,6 @@ onBeforeMount(async () => {
               <th>Тип</th>
               <th>Часы/нед.</th>
               <th>Трудность</th>
-              <th>Кабинеты</th>
               <th>Группы</th>
               <th>Альбом</th>
               <th>Автор</th>
@@ -194,13 +186,8 @@ onBeforeMount(async () => {
                 </span>
               </td>
               <td>
-                <span class="badge rounded-pill" :class="difficultyBadgeClass(item.avg_difficulty)" title="Средний балл трудности">
+                <span class="badge rounded-pill text-bg-light border text-dark" title="Средний балл трудности">
                   {{ item.avg_difficulty ? item.avg_difficulty.toFixed(1) : '—' }}
-                </span>
-              </td>
-              <td>
-                <span class="badge text-bg-secondary" title="Требуемые кабинеты">
-                  <i class="bi bi-door-closed me-1"></i>{{ item.classrooms_count }}
                 </span>
               </td>
               <td>

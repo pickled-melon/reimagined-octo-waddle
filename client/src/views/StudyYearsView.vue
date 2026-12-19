@@ -42,13 +42,6 @@ async function onDeleteYear(item) {
   await onRemove(item.id, `Удалить ${item.year} класс?`);
 }
 
-function difficultyBadgeClass(score) {
-  if (!score) return 'text-bg-light border text-dark';
-  if (score >= 8) return 'text-bg-danger';
-  if (score >= 5) return 'text-bg-warning';
-  return 'text-bg-success';
-}
-
 onBeforeMount(async () => {
   await fetchUsers();
   await fetchData(1);
@@ -117,7 +110,7 @@ onBeforeMount(async () => {
               </td>
               <td>{{ item.avg_students }} чел.</td>
               <td>
-                <span class="badge rounded-pill" :class="difficultyBadgeClass(item.avg_difficulty)">
+                <span class="badge rounded-pill text-bg-light border text-dark">
                   {{ item.avg_difficulty ? item.avg_difficulty.toFixed(1) : '—' }}
                 </span>
               </td>

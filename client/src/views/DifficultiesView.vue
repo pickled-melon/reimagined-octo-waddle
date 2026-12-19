@@ -55,12 +55,6 @@ async function onDeleteDifficulty(item) {
   await onRemove(item.id, `Удалить "${item.subject_display} — ${item.study_year_display} класс"?`);
 }
 
-function categoryBadgeClass(category) {
-  if (category === 'Высокая') return 'text-bg-danger';
-  if (category === 'Средняя') return 'text-bg-warning';
-  return 'text-bg-success';
-}
-
 onBeforeMount(async () => {
   await fetchUsers();
   await loadOptions().catch(() => { formLoading.value = false; });
@@ -119,7 +113,6 @@ onBeforeMount(async () => {
               <th>Год</th>
               <th>Дисциплина</th>
               <th>Баллы</th>
-              <th>Категория</th>
               <th>Автор</th>
               <th class="text-end">Действия</th>
             </tr>
@@ -129,11 +122,6 @@ onBeforeMount(async () => {
               <td class="fw-semibold">{{ item.study_year_display }} класс</td>
               <td>{{ item.subject_display }}</td>
               <td><strong>{{ item.points }}</strong></td>
-              <td>
-                <span class="badge rounded-pill" :class="categoryBadgeClass(item.category)">
-                  {{ item.category }}
-                </span>
-              </td>
               <td class="text-muted"><i class="bi bi-person-circle me-1"></i>{{ item.user_display }}</td>
               <td class="text-end">
                 <button class="btn btn-sm btn-outline-primary me-1" @click="onEditClick(item)" data-bs-toggle="modal" data-bs-target="#editItemModal">

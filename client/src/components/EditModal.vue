@@ -19,10 +19,7 @@ defineEmits(['save']);
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body">
-          <div v-if="loading" class="d-flex justify-content-center py-4">
-            <div class="spinner-border text-primary"></div>
-          </div>
-          <slot v-else />
+          <slot />
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>

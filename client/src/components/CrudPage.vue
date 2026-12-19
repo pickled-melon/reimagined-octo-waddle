@@ -1,8 +1,7 @@
 <script setup>
-import { computed, inject, ref } from 'vue';
+import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import Pagination from '@/components/Pagination.vue';
-import { crudLoadingKey } from '@/composables/useCrud';
 import useProfileStore from '@/stores/profileStore';
 
 const props = defineProps({
@@ -19,8 +18,6 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['update:selectedUserId', 'update:currentPage']);
-
-const loading = inject(crudLoadingKey, ref(false));
 
 const profileStore = useProfileStore();
 const { userRole, isSuperuser: storeIsSuperuser } = storeToRefs(profileStore);
@@ -90,12 +87,7 @@ function formatStat(value, format) {
     </div>
 
     <div class="scroll-area">
-      <div v-if="loading" class="d-flex align-items-center justify-content-center h-100">
-        <div class="spinner-border text-primary" role="status">
-          <span class="visually-hidden">Загрузка…</span>
-        </div>
-      </div>
-      <slot v-else name="content"></slot>
+      <slot name="content"></slot>
     </div>
 
     <div class="bottom-panel mt-3">
@@ -126,3 +118,17 @@ function formatStat(value, format) {
   padding-right: 4px;
 }
 </style>
+
+1. Убери зависимость цвета прогрессбара, пусть он будет всегда синий
+2. Вместо План / Факт, сделай Факт / План
+3. Убери цифры и смайлики справа над прогрессбаром
+
+1. Полностью убери флаг контрольная везде
+
+1. В таблице "Расписание" убери отображение времени в столбце "Слот"
+
+1. В таблице "Профили" убери выделение цветом в столбце "Роль"
+
+1. Когда идёт загрузка в выпадающих списках, то вместо затемнения серым сделай так, чтобы писалось "Загрузка..."
+
+1. А у нас нагрузка в таблице "Дисциплины учителей" правильно считается?

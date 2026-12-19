@@ -35,7 +35,7 @@ function goTo(page) {
 <template>
   <nav v-if="total > pageSize" class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">
     <span class="text-muted small">
-      Всего: {{ total }} · стр. {{ current }} из {{ totalPages }}
+      Всего: {{ total }} стр. {{ current }} из {{ totalPages }}
     </span>
     <ul class="pagination mb-0">
       <li class="page-item" :class="{ disabled: current === 1 }">
