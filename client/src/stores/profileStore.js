@@ -1,7 +1,6 @@
 import { defineStore } from "pinia";
 import { ref } from 'vue';
 import axios from 'axios';
-import Cookies from "js-cookie";
 import notyf from '@/notify';
 
 const useProfileStore = defineStore('profileStore', () => {
@@ -16,7 +15,6 @@ const useProfileStore = defineStore('profileStore', () => {
     async function fetchMe() {
         try {
             const r = await axios.get("/api/profile/me/");
-            axios.defaults.headers.common['X-CSRFToken'] = Cookies.get("csrftoken");
             isAuthenticated.value = r.data.is_authenticated;
             userName.value = r.data.is_authenticated ? r.data.username : null;
             isSuperuser.value = r.data.is_superuser || false;

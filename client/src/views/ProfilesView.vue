@@ -1,18 +1,17 @@
 <script setup>
 import { ref, onBeforeMount } from 'vue';
 import axios from 'axios';
-import Cookies from 'js-cookie';
 import { useCrud } from '@/composables/useCrud';
 import CrudPage from '@/components/CrudPage.vue';
 
-onBeforeMount(() => {
-  axios.defaults.headers.common['X-CSRFToken'] = Cookies.get("csrftoken");
-});
-
 const {
   items, totalCount, currentPage, pageSize, stats,
-  users, selectedUserId, isSuperuser, fetchUsers, fetchData, fetchStats
+  users, selectedUserId, fetchUsers, fetchData, fetchStats
 } = useCrud('/api/profile/');
+
+const profileStatsConfig = [
+  { key: 'count', label: 'Всего' },
+];
 
 const profileToEdit = ref({});
 
@@ -53,8 +52,8 @@ onBeforeMount(async () => {
     :page-size="pageSize"
     :users="users"
     :selected-user-id="selectedUserId"
-    :is-superuser="isSuperuser"
     :stats="stats"
+    :stats-config="profileStatsConfig"
     :show-filter="false"
     @update:selected-user-id="selectedUserId = $event"
     @update:current-page="currentPage = $event"

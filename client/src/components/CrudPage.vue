@@ -1,5 +1,5 @@
 <script setup>
-import { computed, inject, provide, ref } from 'vue';
+import { computed, inject, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import Pagination from '@/components/Pagination.vue';
 import { crudLoadingKey } from '@/composables/useCrud';
@@ -13,11 +13,9 @@ const props = defineProps({
   pageSize: { type: Number, required: true },
   users: { type: Array, default: () => [] },
   selectedUserId: { type: [String, Number], default: "" },
-  isSuperuser: { type: Boolean, default: false },
   showFilter: { type: Boolean, default: true },
   stats: { type: Object, default: null },
-  statsConfig: { type: Array, default: null },
-  statsLabels: { type: Object, default: () => ({ avg: 'Ср. значение', max: 'Макс', min: 'Мин' }) }
+  statsConfig: { type: Array, default: null }
 });
 
 const emit = defineEmits(['update:selectedUserId', 'update:currentPage']);
@@ -28,14 +26,8 @@ const profileStore = useProfileStore();
 const { userRole, isSuperuser: storeIsSuperuser } = storeToRefs(profileStore);
 
 const canManage = computed(() =>
-  storeIsSuperuser.value || props.isSuperuser || userRole.value === 1
+  storeIsSuperuser.value || userRole.value === 1
 );
-const canCreate = computed(() => canManage.value);
-const canEdit = computed(() => canManage.value);
-const canDelete = computed(() => canManage.value);
-
-provide('crudCanEdit', canEdit);
-provide('crudCanDelete', canDelete);
 
 function userLabel(u) {
   const last = (u.last_name || '').trim();
@@ -48,24 +40,10 @@ function userLabel(u) {
 }
 
 const displayStats = computed(() => {
-  if (!props.stats) return [];
-  if (props.statsConfig) {
-    return props.statsConfig.filter(item =>
-      props.stats[item.key] !== null && props.stats[item.key] !== undefined
-    );
-  }
-  const items = [{ key: 'count', label: 'Всего' }];
-  const labels = props.statsLabels;
-  if (props.stats.avg !== null && props.stats.avg !== undefined) {
-    items.push({ key: 'avg', label: labels.avg, format: 'float' });
-  }
-  if (props.stats.max !== null && props.stats.max !== undefined) {
-    items.push({ key: 'max', label: labels.max });
-  }
-  if (props.stats.min !== null && props.stats.min !== undefined) {
-    items.push({ key: 'min', label: labels.min });
-  }
-  return items;
+  if (!props.stats || !props.statsConfig) return [];
+  return props.statsConfig.filter(item =>
+    props.stats[item.key] !== null && props.stats[item.key] !== undefined
+  );
 });
 
 function formatStat(value, format) {
@@ -108,7 +86,7 @@ function formatStat(value, format) {
         </div>
       </div>
 
-      <slot v-if="canCreate" name="form"></slot>
+      <slot v-if="canManage" name="form"></slot>
     </div>
 
     <div class="scroll-area">

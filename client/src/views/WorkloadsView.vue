@@ -1,15 +1,10 @@
 <script setup>
 import { ref, computed, onBeforeMount } from 'vue';
 import axios from 'axios';
-import Cookies from 'js-cookie';
 import { storeToRefs } from 'pinia';
 import useProfileStore from '@/stores/profileStore';
 import { useCrud } from '@/composables/useCrud';
 import CrudPage from '@/components/CrudPage.vue';
-
-onBeforeMount(() => {
-  axios.defaults.headers.common['X-CSRFToken'] = Cookies.get("csrftoken");
-});
 
 const {
   items, totalCount, currentPage, pageSize, stats, filters,
@@ -133,7 +128,6 @@ onBeforeMount(async () => {
     :page-size="pageSize"
     :users="users"
     :selected-user-id="selectedUserId"
-    :is-superuser="isSuperuser"
     :stats="stats"
     :stats-config="workloadStatsConfig"
     @update:selected-user-id="selectedUserId = $event"

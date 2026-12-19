@@ -1,22 +1,26 @@
 <script setup>
 import { ref, onBeforeMount } from 'vue';
 import axios from 'axios';
-import Cookies from 'js-cookie';
 import { useCrud } from '@/composables/useCrud';
 import CrudPage from '@/components/CrudPage.vue';
 import ClassroomCard from '@/components/ClassroomCard.vue';
-
-onBeforeMount(() => {
-  axios.defaults.headers.common['X-CSRFToken'] = Cookies.get("csrftoken");
-});
+import notyf from '@/notify';
 
 const {
   items, totalCount, currentPage, pageSize, stats,
-  users, selectedUserId, isSuperuser, fetchUsers, fetchData, fetchStats, onRemove
+  users, selectedUserId, fetchUsers, fetchData, fetchStats, onRemove
 } = useCrud('/api/classrooms/');
+
+const classroomStatsConfig = [
+  { key: 'count', label: 'Всего' },
+  { key: 'avg', label: 'Ср. вместимость', format: 'float' },
+  { key: 'max', label: 'Макс. вместимость' },
+  { key: 'min', label: 'Мин. вместимость' },
+];
 
 const classroomToEdit = ref({});
 const classroomToAdd = ref({});
+const saving = ref(false);
 
 const classroomPictureRef = ref();
 const classroomAddImageUrl = ref();
@@ -37,45 +41,55 @@ function classroomEditPictureChange() {
 }
 
 async function onClassroomAdd() {
-  const formData = new FormData();
-  if (classroomPictureRef.value && classroomPictureRef.value.files.length > 0) {
-    formData.append('picture', classroomPictureRef.value.files[0]);
+  saving.value = true;
+  try {
+    const formData = new FormData();
+    if (classroomPictureRef.value && classroomPictureRef.value.files.length > 0) {
+      formData.append('picture', classroomPictureRef.value.files[0]);
+    }
+    formData.set('number', classroomToAdd.value.number);
+    formData.set('capacity', classroomToAdd.value.capacity);
+
+    await axios.post("/api/classrooms/", formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+
+    classroomToAdd.value = {};
+    classroomAddImageUrl.value = '';
+    if (classroomPictureRef.value) classroomPictureRef.value.value = '';
+    await fetchData(1);
+    await fetchStats();
+  } finally {
+    saving.value = false;
   }
-  formData.set('number', classroomToAdd.value.number);
-  formData.set('capacity', classroomToAdd.value.capacity);
-
-  await axios.post("/api/classrooms/", formData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
-  });
-
-  classroomToAdd.value = {};
-  classroomAddImageUrl.value = '';
-  if (classroomPictureRef.value) classroomPictureRef.value.value = '';
-  await fetchData(1);
-  await fetchStats();
 }
 
 function onClassroomEditClick(classroom) {
   classroomToEdit.value = { ...classroom };
   classroomEditImageUrl.value = '';
-  if (classroomEditPictureRef.value) classroomEditPictureRef.value.value = '';
+  classroomEditPictureRef.value.value = '';
 }
 
 async function onUpdateClassroom() {
-  const formData = new FormData();
-  formData.set('number', classroomToEdit.value.number);
-  formData.set('capacity', classroomToEdit.value.capacity);
+  saving.value = true;
+  try {
+    const formData = new FormData();
+    formData.set('number', classroomToEdit.value.number);
+    formData.set('capacity', classroomToEdit.value.capacity);
 
-  if (classroomEditPictureRef.value && classroomEditPictureRef.value.files.length > 0) {
-    formData.append('picture', classroomEditPictureRef.value.files[0]);
+    if (classroomEditPictureRef.value && classroomEditPictureRef.value.files.length > 0) {
+      formData.append('picture', classroomEditPictureRef.value.files[0]);
+    }
+
+    await axios.put(`/api/classrooms/${classroomToEdit.value.id}/`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+
+    await fetchData(currentPage.value);
+    await fetchStats();
+  } finally {
+    saving.value = false;
   }
-
-  await axios.put(`/api/classrooms/${classroomToEdit.value.id}/`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
-  });
-
-  await fetchData(currentPage.value);
-  await fetchStats();
 }
 
 async function onDeleteClassroom(item) {
@@ -103,9 +117,8 @@ onBeforeMount(async () => {
     :page-size="pageSize"
     :users="users"
     :selected-user-id="selectedUserId"
-    :is-superuser="isSuperuser"
     :stats="stats"
-    :stats-labels="{ avg: 'Ср. вместимость', max: 'Макс. вместимость', min: 'Мин. вместимость' }"
+    :stats-config="classroomStatsConfig"
     @update:selected-user-id="selectedUserId = $event"
     @update:current-page="currentPage = $event"
   >
@@ -130,7 +143,7 @@ onBeforeMount(async () => {
                 <input class="form-control" type="file" ref="classroomPictureRef" @change="classroomAddPictureChange" />
               </div>
               <div class="col-md-2">
-                <button class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Добавить</button>
+                <button class="btn btn-primary w-100" :disabled="saving"><i class="bi bi-plus-lg me-1"></i>Добавить</button>
               </div>
               <div v-if="classroomAddImageUrl" class="col-md-2">
                 <img :src="classroomAddImageUrl" class="rounded shadow-sm" style="max-height: 60px;" alt="">
@@ -169,11 +182,11 @@ onBeforeMount(async () => {
               <div class="row g-3">
                 <div class="col-12">
                   <label class="form-label">Номер</label>
-                  <input type="text" class="form-control" v-model="classroomToEdit.number" />
+                  <input type="text" class="form-control" v-model="classroomToEdit.number" required />
                 </div>
                 <div class="col-12">
                   <label class="form-label">Вместимость</label>
-                  <input type="number" class="form-control" v-model="classroomToEdit.capacity" min="1" />
+                  <input type="number" class="form-control" v-model="classroomToEdit.capacity" min="1" required />
                 </div>
                 <div class="col-12">
                   <label class="form-label">Картинка</label>
@@ -186,7 +199,7 @@ onBeforeMount(async () => {
             </div>
             <div class="modal-footer bg-light">
               <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
-              <button type="button" class="btn btn-primary" data-bs-dismiss="modal" @click="onUpdateClassroom">Сохранить</button>
+              <button type="button" class="btn btn-primary" :disabled="saving" data-bs-dismiss="modal" @click="onUpdateClassroom">Сохранить</button>
             </div>
           </div>
         </div>

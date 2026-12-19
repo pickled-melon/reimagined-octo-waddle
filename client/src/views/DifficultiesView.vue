@@ -1,17 +1,12 @@
 <script setup>
 import { ref, onBeforeMount } from 'vue';
 import axios from 'axios';
-import Cookies from 'js-cookie';
 import { useCrud } from '@/composables/useCrud';
 import CrudPage from '@/components/CrudPage.vue';
 
-onBeforeMount(() => {
-  axios.defaults.headers.common['X-CSRFToken'] = Cookies.get("csrftoken");
-});
-
 const {
   items, totalCount, currentPage, pageSize, stats,
-  users, selectedUserId, isSuperuser, fetchUsers, fetchData, fetchStats, onRemove
+  users, selectedUserId, fetchUsers, fetchData, fetchStats, onRemove
 } = useCrud('/api/difficulties/');
 
 const difficultyStatsConfig = [
@@ -89,7 +84,6 @@ onBeforeMount(async () => {
     :page-size="pageSize"
     :users="users"
     :selected-user-id="selectedUserId"
-    :is-superuser="isSuperuser"
     :stats="stats"
     :stats-config="difficultyStatsConfig"
     @update:selected-user-id="selectedUserId = $event"

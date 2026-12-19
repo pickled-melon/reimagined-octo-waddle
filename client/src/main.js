@@ -1,9 +1,10 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import axios from 'axios'
+import Cookies from 'js-cookie'
 import "bootstrap/dist/css/bootstrap.css"
 import "bootstrap-icons/font/bootstrap-icons.min.css"
-import "bootstrap/dist/js/bootstrap"
+import "bootstrap"
 import "notyf/notyf.min.css"
 
 import './assets/main.css'
@@ -12,6 +13,14 @@ import App from './App.vue'
 import router from './router'
 import useProfileStore from '@/stores/profileStore'
 import notyf from '@/notify'
+
+axios.interceptors.request.use(config => {
+  const token = Cookies.get('csrftoken')
+  if (token) {
+    config.headers['X-CSRFToken'] = token
+  }
+  return config
+})
 
 axios.interceptors.response.use(
   response => response,

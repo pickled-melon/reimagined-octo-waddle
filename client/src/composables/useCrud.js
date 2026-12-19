@@ -3,8 +3,15 @@ import axios from 'axios';
 import { useRouter } from 'vue-router';
 import useProfileStore from '@/stores/profileStore';
 import { storeToRefs } from 'pinia';
+import notyf from '@/notify';
 
 export const crudLoadingKey = Symbol('crudLoading');
+
+function extractErrorDetail(error, fallback) {
+  return error.response?.data?.detail
+    || error.response?.data?.non_field_errors?.[0]
+    || fallback;
+}
 
 export function useCrud(apiUrl) {
   const router = useRouter();
@@ -44,20 +51,26 @@ export function useCrud(apiUrl) {
 
   async function fetchData(page = 1) {
     loading.value = true;
-    let url = `${apiUrl}?page=${page}`;
-    if (canManage.value && selectedUserId.value) {
-      url += `&user=${selectedUserId.value}`;
-    }
-    for (const [key, value] of Object.entries(filters.value)) {
-      if (value !== null && value !== undefined && value !== '') {
-        url += '&' + key + '=' + value;
+    try {
+      let url = `${apiUrl}?page=${page}`;
+      if (canManage.value && selectedUserId.value) {
+        url += `&user=${selectedUserId.value}`;
       }
+      for (const [key, value] of Object.entries(filters.value)) {
+        if (value !== null && value !== undefined && value !== '') {
+          url += '&' + key + '=' + value;
+        }
+      }
+      const r = await axios.get(url);
+      items.value = r.data.results;
+      totalCount.value = r.data.count;
+      if (currentPage.value !== page) currentPage.value = page;
+    } catch (error) {
+      const detail = extractErrorDetail(error, 'Ошибка загрузки данных');
+      if (detail !== 'Требуется подтверждение через 2FA') notyf.error(detail);
+    } finally {
+      loading.value = false;
     }
-    const r = await axios.get(url);
-    items.value = r.data.results;
-    totalCount.value = r.data.count;
-    if (currentPage.value !== page) currentPage.value = page;
-    loading.value = false;
   }
 
   watch(selectedUserId, () => {
@@ -79,15 +92,14 @@ export function useCrud(apiUrl) {
     try {
       await axios.delete(`${apiUrl}${id}/`);
     } catch (error) {
-      const detail = error.response?.data?.detail || error.response?.data?.non_field_errors?.[0] || 'Ошибка удаления';
-      if (detail !== 'Требуется подтверждение через 2FA') alert(detail);
+      const detail = extractErrorDetail(error, 'Ошибка удаления');
+      if (detail !== 'Требуется подтверждение через 2FA') notyf.error(detail);
       return;
     }
     const targetPage = items.value.length === 1 && currentPage.value > 1
       ? currentPage.value - 1
       : currentPage.value;
     await fetchData(targetPage);
-    await fetchStats();
   }
 
   return {
