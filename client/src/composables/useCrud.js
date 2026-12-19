@@ -4,14 +4,9 @@ import { useRouter } from 'vue-router';
 import useProfileStore from '@/stores/profileStore';
 import { storeToRefs } from 'pinia';
 import notyf from '@/notify';
+import { getErrorDetail } from '@/api';
 
 export const crudLoadingKey = Symbol('crudLoading');
-
-function extractErrorDetail(error, fallback) {
-  return error.response?.data?.detail
-    || error.response?.data?.non_field_errors?.[0]
-    || fallback;
-}
 
 export function useCrud(apiUrl) {
   const router = useRouter();
@@ -28,9 +23,9 @@ export function useCrud(apiUrl) {
   const loading = ref(false);
   const stats = ref(null);
   provide(crudLoadingKey, loading);
-  
+
   const users = ref([]);
-  const selectedUserId = ref("");
+  const selectedUserId = ref('');
   const filters = ref({});
 
   async function fetchUsers() {
@@ -65,12 +60,45 @@ export function useCrud(apiUrl) {
       items.value = r.data.results;
       totalCount.value = r.data.count;
       if (currentPage.value !== page) currentPage.value = page;
+      return items.value;
     } catch (error) {
-      const detail = extractErrorDetail(error, 'Ошибка загрузки данных');
+      const detail = await getErrorDetail(error, 'Ошибка загрузки данных');
       if (detail !== 'Требуется подтверждение через 2FA') notyf.error(detail);
+      return [];
     } finally {
       loading.value = false;
     }
+  }
+
+  async function createItem(payload, config) {
+    await axios.post(apiUrl, payload, config);
+    await fetchData(1);
+    await fetchStats();
+  }
+
+  async function updateItem(id, payload, options = {}) {
+    const { method = 'put', ...config } = options;
+    await axios({ url: `${apiUrl}${id}/`, method, data: payload, ...config });
+    await fetchData(currentPage.value);
+    await fetchStats();
+  }
+
+  async function onRemove(id, confirmMessage) {
+    if (!confirm(confirmMessage)) return false;
+    if (!profileStore.checkOtpBeforeAction(router)) return false;
+    try {
+      await axios.delete(`${apiUrl}${id}/`);
+    } catch (error) {
+      const detail = await getErrorDetail(error, 'Ошибка удаления');
+      if (detail !== 'Требуется подтверждение через 2FA') notyf.error(detail);
+      return false;
+    }
+    const targetPage = items.value.length === 1 && currentPage.value > 1
+      ? currentPage.value - 1
+      : currentPage.value;
+    await fetchData(targetPage);
+    await fetchStats();
+    return true;
   }
 
   watch(selectedUserId, () => {
@@ -86,22 +114,6 @@ export function useCrud(apiUrl) {
     fetchData(1);
   }, { deep: true });
 
-  async function onRemove(id, confirmMessage) {
-    if (!confirm(confirmMessage)) return;
-    if (!profileStore.checkOtpBeforeAction(router)) return;
-    try {
-      await axios.delete(`${apiUrl}${id}/`);
-    } catch (error) {
-      const detail = extractErrorDetail(error, 'Ошибка удаления');
-      if (detail !== 'Требуется подтверждение через 2FA') notyf.error(detail);
-      return;
-    }
-    const targetPage = items.value.length === 1 && currentPage.value > 1
-      ? currentPage.value - 1
-      : currentPage.value;
-    await fetchData(targetPage);
-  }
-
   return {
     items,
     totalCount,
@@ -116,6 +128,8 @@ export function useCrud(apiUrl) {
     fetchUsers,
     fetchData,
     fetchStats,
+    createItem,
+    updateItem,
     onRemove
   };
 }

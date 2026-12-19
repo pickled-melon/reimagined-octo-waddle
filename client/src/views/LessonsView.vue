@@ -1,14 +1,17 @@
 <script setup>
 import { ref, computed, onBeforeMount } from 'vue';
-import axios from 'axios';
 import { storeToRefs } from 'pinia';
 import useProfileStore from '@/stores/profileStore';
 import { useCrud } from '@/composables/useCrud';
+import { getAll } from '@/api';
 import CrudPage from '@/components/CrudPage.vue';
+import FormCard from '@/components/FormCard.vue';
+import EditModal from '@/components/EditModal.vue';
 
 const {
   items, totalCount, currentPage, pageSize, stats, filters,
-  users, selectedUserId, isSuperuser, fetchUsers, fetchData, fetchStats, onRemove
+  users, selectedUserId, isSuperuser, fetchUsers, fetchData, fetchStats,
+  createItem, updateItem, onRemove
 } = useCrud('/api/lessons/');
 
 const hasActiveFilter = computed(() => Object.keys(filters.value).length > 0);
@@ -31,7 +34,7 @@ const exportUrl = computed(() => {
   if (selectedUserId.value) params.append('user', selectedUserId.value);
 
   const qs = params.toString();
-  
+
   return `/api/lessons/export/${qs ? `?${qs}` : ''}`;
 });
 
@@ -116,36 +119,9 @@ function bellLabel(b) {
   return `${b.lesson_number}-й урок`;
 }
 
-async function fetchWorkloads() {
-  const r = await axios.get('/api/workloads/?page_size=1000');
-  workloads.value = r.data.results;
-}
-
-async function fetchClassrooms() {
-  const r = await axios.get('/api/classrooms/?page_size=1000');
-  classrooms.value = r.data.results;
-}
-
-async function fetchBells() {
-  const r = await axios.get('/api/bell-schedules/?page_size=1000');
-  bells.value = r.data.results;
-}
-
-async function fetchProfiles() {
-  const r = await axios.get('/api/profile/?page_size=1000');
-  profiles.value = r.data.results;
-}
-
-async function fetchGroups() {
-  const r = await axios.get('/api/study-groups/?page_size=1000');
-  groups.value = r.data.results;
-}
-
 async function onAdd() {
-  await axios.post('/api/lessons/', { ...itemToAdd.value });
+  await createItem({ ...itemToAdd.value });
   itemToAdd.value = {};
-  await fetchData(1);
-  await fetchStats();
 }
 
 function onEditClick(item) {
@@ -153,25 +129,28 @@ function onEditClick(item) {
 }
 
 async function onUpdate() {
-  await axios.put(`/api/lessons/${itemToEdit.value.id}/`, {
+  await updateItem(itemToEdit.value.id, {
     week_day: itemToEdit.value.week_day,
     is_test: itemToEdit.value.is_test,
     workload: itemToEdit.value.workload,
     classroom: itemToEdit.value.classroom,
     bell_schedule: itemToEdit.value.bell_schedule,
   });
-  await fetchData(currentPage.value);
-  await fetchStats();
 }
 
 async function onDeleteLesson(item) {
   await onRemove(item.id, `Удалить занятие "${item.workload_display}"?`);
-  await fetchStats();
 }
 
 onBeforeMount(async () => {
   await fetchUsers();
-  await Promise.all([fetchWorkloads(), fetchClassrooms(), fetchBells(), fetchProfiles(), fetchGroups()]).finally(() => {
+  await Promise.all([
+    getAll('/api/workloads/').then(data => { workloads.value = data; }),
+    getAll('/api/classrooms/').then(data => { classrooms.value = data; }),
+    getAll('/api/bell-schedules/').then(data => { bells.value = data; }),
+    getAll('/api/profile/').then(data => { profiles.value = data; }),
+    getAll('/api/study-groups/').then(data => { groups.value = data; }),
+  ]).finally(() => {
     formLoading.value = false;
   });
   await fetchData(1);
@@ -209,67 +188,60 @@ onBeforeMount(async () => {
     </template>
 
     <template #form>
-      <div class="card shadow-sm mb-3 border-0">
-        <div class="card-header bg-white border-bottom-0 pt-3">
-          <i class="bi bi-plus-circle me-2 text-primary"></i>Добавить занятие
-        </div>
-        <div class="card-body">
-          <form @submit.prevent="onAdd">
-            <div class="row g-3 align-items-end">
-              <div class="col-md-2">
-                <label class="form-label">День</label>
-                <select class="form-select" v-model="itemToAdd.week_day" required>
-                  <option v-for="d in WEEK_DAYS" :key="d.value" :value="d.value">{{ d.label }}</option>
-                </select>
-              </div>
-              <div class="col-md-3">
-                <label class="form-label">Нагрузка</label>
-                <select class="form-select" v-model="itemToAdd.workload" required :disabled="workloads.length === 0">
-                  <option disabled v-if="workloads.length === 0">Загрузка...</option>
-                  <option v-for="w in workloads" :key="w.id" :value="w.id">{{ workloadLabel(w) }}</option>
-                </select>
-              </div>
-              <div class="col-md-2">
-                <label class="form-label">Кабинет</label>
-                <select class="form-select" v-model="itemToAdd.classroom" required :disabled="classrooms.length === 0">
-                  <option disabled v-if="classrooms.length === 0">Загрузка...</option>
-                  <option v-for="c in classrooms" :key="c.id" :value="c.id">Каб. {{ c.number }}</option>
-                </select>
-              </div>
-              <div class="col-md-2">
-                <label class="form-label">Слот</label>
-                <select class="form-select" v-model="itemToAdd.bell_schedule" required :disabled="bells.length === 0">
-                  <option disabled v-if="bells.length === 0">Загрузка...</option>
-                  <option v-for="b in bells" :key="b.id" :value="b.id">{{ bellLabel(b) }}</option>
-                </select>
-              </div>
-              <div class="col-md-2">
-                <div class="form-check mt-4">
-                  <input class="form-check-input" type="checkbox" v-model="itemToAdd.is_test" id="isTestAdd" />
-                  <label class="form-check-label" for="isTestAdd">Контрольная</label>
-                </div>
-              </div>
-              <div class="col-md-1">
-                <button class="btn btn-primary w-100"><i class="bi bi-plus-lg"></i></button>
-              </div>
+      <FormCard title="Добавить занятие" @submit="onAdd">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-2">
+            <label class="form-label">День</label>
+            <select class="form-select" v-model="itemToAdd.week_day" required>
+              <option v-for="d in WEEK_DAYS" :key="d.value" :value="d.value">{{ d.label }}</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Нагрузка</label>
+            <select class="form-select" v-model="itemToAdd.workload" required :disabled="workloads.length === 0">
+              <option disabled v-if="workloads.length === 0">Загрузка...</option>
+              <option v-for="w in workloads" :key="w.id" :value="w.id">{{ workloadLabel(w) }}</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Кабинет</label>
+            <select class="form-select" v-model="itemToAdd.classroom" required :disabled="classrooms.length === 0">
+              <option disabled v-if="classrooms.length === 0">Загрузка...</option>
+              <option v-for="c in classrooms" :key="c.id" :value="c.id">Каб. {{ c.number }}</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Слот</label>
+            <select class="form-select" v-model="itemToAdd.bell_schedule" required :disabled="bells.length === 0">
+              <option disabled v-if="bells.length === 0">Загрузка...</option>
+              <option v-for="b in bells" :key="b.id" :value="b.id">{{ bellLabel(b) }}</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <div class="form-check mt-4">
+              <input class="form-check-input" type="checkbox" v-model="itemToAdd.is_test" id="isTestAdd" />
+              <label class="form-check-label" for="isTestAdd">Контрольная</label>
             </div>
-            <div v-if="selectedWorkloadAdd" class="row g-3 mt-1">
-              <div class="col-md-4">
-                <label class="form-label text-muted small mb-0">Учитель</label>
-                <div class="form-control-plaintext py-0">{{ selectedWorkloadAdd.teacher_display }}</div>
-              </div>
-              <div class="col-md-4">
-                <label class="form-label text-muted small mb-0">Группа</label>
-                <div class="form-control-plaintext py-0">{{ selectedWorkloadAdd.study_group_display }}</div>
-              </div>
-              <div class="col-md-4">
-                <label class="form-label text-muted small mb-0">Предмет</label>
-                <div class="form-control-plaintext py-0">{{ selectedWorkloadAdd.subject_display }}</div>
-              </div>
-            </div>
-          </form>
+          </div>
+          <div class="col-md-1">
+            <button class="btn btn-primary w-100"><i class="bi bi-plus-lg"></i></button>
+          </div>
         </div>
-      </div>
+        <div v-if="selectedWorkloadAdd" class="row g-3 mt-1">
+          <div class="col-md-4">
+            <label class="form-label text-muted small mb-0">Учитель</label>
+            <div class="form-control-plaintext py-0">{{ selectedWorkloadAdd.teacher_display }}</div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label text-muted small mb-0">Группа</label>
+            <div class="form-control-plaintext py-0">{{ selectedWorkloadAdd.study_group_display }}</div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label text-muted small mb-0">Предмет</label>
+            <div class="form-control-plaintext py-0">{{ selectedWorkloadAdd.subject_display }}</div>
+          </div>
+        </div>
+      </FormCard>
     </template>
 
     <template #content>
@@ -385,69 +357,50 @@ onBeforeMount(async () => {
     </template>
 
     <template #modals>
-      <div class="modal fade" id="editItemModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-light">
-              <h5 class="modal-title">Редактировать занятие</h5>
-              <button class="btn-close" data-bs-dismiss="modal"></button>
+      <EditModal id="editItemModal" title="Редактировать занятие" :loading="formLoading" @save="onUpdate">
+        <div class="mb-3">
+          <label class="form-label">День</label>
+          <select class="form-select" v-model="itemToEdit.week_day">
+            <option v-for="d in WEEK_DAYS" :key="d.value" :value="d.value">{{ d.label }}</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Нагрузка</label>
+          <select class="form-select" v-model="itemToEdit.workload">
+            <option v-for="w in workloads" :key="w.id" :value="w.id">{{ workloadLabel(w) }}</option>
+          </select>
+          <div v-if="selectedWorkloadEdit" class="row g-3 mt-1">
+            <div class="col-md-4">
+              <label class="form-label text-muted small mb-0">Учитель</label>
+              <div class="form-control-plaintext py-0">{{ selectedWorkloadEdit.teacher_display }}</div>
             </div>
-            <div class="modal-body">
-              <div v-if="formLoading" class="d-flex justify-content-center py-4">
-                <div class="spinner-border text-primary"></div>
-              </div>
-              <template v-else>
-                <div class="mb-3">
-                  <label class="form-label">День</label>
-                  <select class="form-select" v-model="itemToEdit.week_day">
-                    <option v-for="d in WEEK_DAYS" :key="d.value" :value="d.value">{{ d.label }}</option>
-                  </select>
-                </div>
-                <div class="mb-3">
-                  <label class="form-label">Нагрузка</label>
-                  <select class="form-select" v-model="itemToEdit.workload">
-                    <option v-for="w in workloads" :key="w.id" :value="w.id">{{ workloadLabel(w) }}</option>
-                  </select>
-                  <div v-if="selectedWorkloadEdit" class="row g-3 mt-1">
-                    <div class="col-md-4">
-                      <label class="form-label text-muted small mb-0">Учитель</label>
-                      <div class="form-control-plaintext py-0">{{ selectedWorkloadEdit.teacher_display }}</div>
-                    </div>
-                    <div class="col-md-4">
-                      <label class="form-label text-muted small mb-0">Группа</label>
-                      <div class="form-control-plaintext py-0">{{ selectedWorkloadEdit.study_group_display }}</div>
-                    </div>
-                    <div class="col-md-4">
-                      <label class="form-label text-muted small mb-0">Предмет</label>
-                      <div class="form-control-plaintext py-0">{{ selectedWorkloadEdit.subject_display }}</div>
-                    </div>
-                  </div>
-                </div>
-                <div class="mb-3">
-                  <label class="form-label">Кабинет</label>
-                  <select class="form-select" v-model="itemToEdit.classroom">
-                    <option v-for="c in classrooms" :key="c.id" :value="c.id">Каб. {{ c.number }}</option>
-                  </select>
-                </div>
-                <div class="mb-3">
-                  <label class="form-label">Слот</label>
-                  <select class="form-select" v-model="itemToEdit.bell_schedule">
-                    <option v-for="b in bells" :key="b.id" :value="b.id">{{ bellLabel(b) }}</option>
-                  </select>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input" type="checkbox" v-model="itemToEdit.is_test" id="isTestEdit" />
-                  <label class="form-check-label" for="isTestEdit">Контрольная</label>
-                </div>
-              </template>
+            <div class="col-md-4">
+              <label class="form-label text-muted small mb-0">Группа</label>
+              <div class="form-control-plaintext py-0">{{ selectedWorkloadEdit.study_group_display }}</div>
             </div>
-            <div class="modal-footer bg-light">
-              <button class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
-              <button class="btn btn-primary" data-bs-dismiss="modal" @click="onUpdate" :disabled="formLoading">Сохранить</button>
+            <div class="col-md-4">
+              <label class="form-label text-muted small mb-0">Предмет</label>
+              <div class="form-control-plaintext py-0">{{ selectedWorkloadEdit.subject_display }}</div>
             </div>
           </div>
         </div>
-      </div>
+        <div class="mb-3">
+          <label class="form-label">Кабинет</label>
+          <select class="form-select" v-model="itemToEdit.classroom">
+            <option v-for="c in classrooms" :key="c.id" :value="c.id">Каб. {{ c.number }}</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Слот</label>
+          <select class="form-select" v-model="itemToEdit.bell_schedule">
+            <option v-for="b in bells" :key="b.id" :value="b.id">{{ bellLabel(b) }}</option>
+          </select>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" v-model="itemToEdit.is_test" id="isTestEdit" />
+          <label class="form-check-label" for="isTestEdit">Контрольная</label>
+        </div>
+      </EditModal>
     </template>
   </CrudPage>
 </template>

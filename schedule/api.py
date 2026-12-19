@@ -1,6 +1,5 @@
 import time
 import pyotp
-from datetime import datetime, date
 from rest_framework import mixins, viewsets, serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -22,20 +21,7 @@ from schedule.permissions import (
 )
 from schedule.serializers import *
 from schedule.export_utils import build_xlsx_response
-
-
-def user_short_name(user):
-    if user is None:
-        return '-'
-    profile = getattr(user, 'profile', None)
-    patronymic = (profile.patronymic_name if profile else '') or ''
-    initials = ''
-    if user.first_name:
-        initials += f'{user.first_name[0]}.'
-    if patronymic:
-        initials += f'{patronymic[0]}.'
-    name = ' '.join(part for part in (user.last_name, initials) if part).strip()
-    return name or user.username
+from schedule.utils import minutes_between, user_short_name
 
 
 class BaseScheduleViewSet(viewsets.ModelViewSet):
@@ -360,11 +346,10 @@ class BellScheduleViewSet(BaseScheduleViewSet):
         total_lessons = Lesson.objects.filter(bell_schedule__in=qs).count()
         unique_times = qs.values('start_time').distinct().count()
         avg_lessons_per_slot = round(total_lessons / unique_times, 1) if unique_times else 0
-        durations = []
-        for b in qs:
-            start = datetime.combine(date.today(), b.start_time)
-            end = datetime.combine(date.today(), b.end_time)
-            durations.append((end - start).total_seconds() / 60)
+        durations = [
+            minutes_between(b.start_time, b.end_time)
+            for b in qs
+        ]
         avg_duration = round(sum(durations) / count, 1) if count else 0
         stats = {
             'count': count,

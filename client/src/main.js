@@ -13,6 +13,7 @@ import App from './App.vue'
 import router from './router'
 import useProfileStore from '@/stores/profileStore'
 import notyf from '@/notify'
+import { getErrorDetail } from '@/api'
 
 axios.interceptors.request.use(config => {
   const token = Cookies.get('csrftoken')
@@ -26,15 +27,8 @@ axios.interceptors.response.use(
   response => response,
   async error => {
     if (error.response?.status === 403) {
-      let data = error.response.data
-      if (data instanceof Blob) {
-        try {
-          data = JSON.parse(await data.text())
-        } catch {
-          data = {}
-        }
-      }
-      if (data?.detail === 'Требуется подтверждение через 2FA') {
+      const detail = await getErrorDetail(error, '')
+      if (detail === 'Требуется подтверждение через 2FA') {
         const profileStore = useProfileStore()
         profileStore.markOtpInactive()
         notyf.error(

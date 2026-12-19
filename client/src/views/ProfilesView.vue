@@ -1,12 +1,12 @@
 <script setup>
 import { ref, onBeforeMount } from 'vue';
-import axios from 'axios';
 import { useCrud } from '@/composables/useCrud';
 import CrudPage from '@/components/CrudPage.vue';
+import EditModal from '@/components/EditModal.vue';
 
 const {
   items, totalCount, currentPage, pageSize, stats,
-  users, selectedUserId, fetchUsers, fetchData, fetchStats
+  users, selectedUserId, fetchUsers, fetchData, fetchStats, updateItem
 } = useCrud('/api/profile/');
 
 const profileStatsConfig = [
@@ -26,14 +26,12 @@ function onProfileEditClick(item) {
 }
 
 async function onUpdateProfile() {
-  await axios.put(`/api/profile/${profileToEdit.value.id}/`, {
+  await updateItem(profileToEdit.value.id, {
     last_name: profileToEdit.value.last_name || '',
     first_name: profileToEdit.value.first_name || '',
     patronymic_name: profileToEdit.value.patronymic_name || '',
     role: profileToEdit.value.role,
   });
-  await fetchData(currentPage.value);
-  await fetchStats();
 }
 
 onBeforeMount(async () => {
@@ -92,45 +90,30 @@ onBeforeMount(async () => {
     </template>
 
     <template #modals>
-      <div class="modal fade" id="editProfileModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-light">
-              <h5 class="modal-title">Редактировать профиль</h5>
-              <button class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-              <div class="mb-3">
-                <label class="form-label">Логин</label>
-                <input class="form-control" :value="profileToEdit.username" disabled />
-              </div>
-              <div class="mb-3">
-                <label class="form-label">Фамилия</label>
-                <input class="form-control" v-model="profileToEdit.last_name" />
-              </div>
-              <div class="mb-3">
-                <label class="form-label">Имя</label>
-                <input class="form-control" v-model="profileToEdit.first_name" />
-              </div>
-              <div class="mb-3">
-                <label class="form-label">Отчество</label>
-                <input class="form-control" v-model="profileToEdit.patronymic_name" />
-              </div>
-              <div class="mb-3">
-                <label class="form-label">Роль</label>
-                <select class="form-select" v-model="profileToEdit.role">
-                  <option v-for="r in ROLES" :key="r.value" :value="r.value">{{ r.label }}</option>
-                </select>
-              </div>
-            </div>
-            <div class="modal-footer bg-light">
-              <button class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
-              <button class="btn btn-primary" data-bs-dismiss="modal" @click="onUpdateProfile">Сохранить</button>
-            </div>
-          </div>
+      <EditModal id="editProfileModal" title="Редактировать профиль" @save="onUpdateProfile">
+        <div class="mb-3">
+          <label class="form-label">Логин</label>
+          <input class="form-control" :value="profileToEdit.username" disabled />
         </div>
-      </div>
+        <div class="mb-3">
+          <label class="form-label">Фамилия</label>
+          <input class="form-control" v-model="profileToEdit.last_name" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Имя</label>
+          <input class="form-control" v-model="profileToEdit.first_name" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Отчество</label>
+          <input class="form-control" v-model="profileToEdit.patronymic_name" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Роль</label>
+          <select class="form-select" v-model="profileToEdit.role">
+            <option v-for="r in ROLES" :key="r.value" :value="r.value">{{ r.label }}</option>
+          </select>
+        </div>
+      </EditModal>
     </template>
   </CrudPage>
 </template>
-

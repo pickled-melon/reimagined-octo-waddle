@@ -1,14 +1,16 @@
 <script setup>
 import { ref, onBeforeMount } from 'vue';
-import axios from 'axios';
 import { useCrud } from '@/composables/useCrud';
 import CrudPage from '@/components/CrudPage.vue';
+import FormCard from '@/components/FormCard.vue';
+import EditModal from '@/components/EditModal.vue';
+import ImagePreviewModal from '@/components/ImagePreviewModal.vue';
 import ClassroomCard from '@/components/ClassroomCard.vue';
-import notyf from '@/notify';
 
 const {
   items, totalCount, currentPage, pageSize, stats,
-  users, selectedUserId, fetchUsers, fetchData, fetchStats, onRemove
+  users, selectedUserId, fetchUsers, fetchData, fetchStats,
+  createItem, updateItem, onRemove
 } = useCrud('/api/classrooms/');
 
 const classroomStatsConfig = [
@@ -40,25 +42,25 @@ function classroomEditPictureChange() {
   classroomEditImageUrl.value = URL.createObjectURL(classroomEditPictureRef.value.files[0]);
 }
 
+function buildClassroomForm(source, pictureRef) {
+  const formData = new FormData();
+  formData.set('number', source.number);
+  formData.set('capacity', source.capacity);
+  if (pictureRef.value && pictureRef.value.files.length > 0) {
+    formData.append('picture', pictureRef.value.files[0]);
+  }
+  return formData;
+}
+
 async function onClassroomAdd() {
   saving.value = true;
   try {
-    const formData = new FormData();
-    if (classroomPictureRef.value && classroomPictureRef.value.files.length > 0) {
-      formData.append('picture', classroomPictureRef.value.files[0]);
-    }
-    formData.set('number', classroomToAdd.value.number);
-    formData.set('capacity', classroomToAdd.value.capacity);
-
-    await axios.post("/api/classrooms/", formData, {
+    await createItem(buildClassroomForm(classroomToAdd.value, classroomPictureRef), {
       headers: { 'Content-Type': 'multipart/form-data' }
     });
-
     classroomToAdd.value = {};
     classroomAddImageUrl.value = '';
     if (classroomPictureRef.value) classroomPictureRef.value.value = '';
-    await fetchData(1);
-    await fetchStats();
   } finally {
     saving.value = false;
   }
@@ -73,20 +75,11 @@ function onClassroomEditClick(classroom) {
 async function onUpdateClassroom() {
   saving.value = true;
   try {
-    const formData = new FormData();
-    formData.set('number', classroomToEdit.value.number);
-    formData.set('capacity', classroomToEdit.value.capacity);
-
-    if (classroomEditPictureRef.value && classroomEditPictureRef.value.files.length > 0) {
-      formData.append('picture', classroomEditPictureRef.value.files[0]);
-    }
-
-    await axios.put(`/api/classrooms/${classroomToEdit.value.id}/`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
-    });
-
-    await fetchData(currentPage.value);
-    await fetchStats();
+    await updateItem(
+      classroomToEdit.value.id,
+      buildClassroomForm(classroomToEdit.value, classroomEditPictureRef),
+      { headers: { 'Content-Type': 'multipart/form-data' } }
+    );
   } finally {
     saving.value = false;
   }
@@ -94,7 +87,6 @@ async function onUpdateClassroom() {
 
 async function onDeleteClassroom(item) {
   await onRemove(item.id, `Удалить кабинет ${item.number}?`);
-  await fetchStats();
 }
 
 function onShowPicture(url) {
@@ -123,35 +115,28 @@ onBeforeMount(async () => {
     @update:current-page="currentPage = $event"
   >
     <template #form>
-      <div class="card shadow-sm mb-3 border-0">
-        <div class="card-header bg-white border-bottom-0 pt-3">
-          <i class="bi bi-plus-circle me-2 text-primary"></i>Добавить кабинет
+      <FormCard title="Добавить кабинет" @submit="onClassroomAdd">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-4">
+            <label class="form-label">Номер</label>
+            <input type="text" class="form-control" v-model="classroomToAdd.number" required />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Вместимость</label>
+            <input type="number" class="form-control" v-model="classroomToAdd.capacity" min="1" required />
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Картинка</label>
+            <input class="form-control" type="file" ref="classroomPictureRef" @change="classroomAddPictureChange" />
+          </div>
+          <div class="col-md-2">
+            <button class="btn btn-primary w-100" :disabled="saving"><i class="bi bi-plus-lg me-1"></i>Добавить</button>
+          </div>
+          <div v-if="classroomAddImageUrl" class="col-md-2">
+            <img :src="classroomAddImageUrl" class="rounded shadow-sm" style="max-height: 60px;" alt="">
+          </div>
         </div>
-        <div class="card-body">
-          <form @submit.prevent.stop="onClassroomAdd">
-            <div class="row g-3 align-items-end">
-              <div class="col-md-4">
-                <label class="form-label">Номер</label>
-                <input type="text" class="form-control" v-model="classroomToAdd.number" required />
-              </div>
-              <div class="col-md-4">
-                <label class="form-label">Вместимость</label>
-                <input type="number" class="form-control" v-model="classroomToAdd.capacity" min="1" required />
-              </div>
-              <div class="col-md-2">
-                <label class="form-label">Картинка</label>
-                <input class="form-control" type="file" ref="classroomPictureRef" @change="classroomAddPictureChange" />
-              </div>
-              <div class="col-md-2">
-                <button class="btn btn-primary w-100" :disabled="saving"><i class="bi bi-plus-lg me-1"></i>Добавить</button>
-              </div>
-              <div v-if="classroomAddImageUrl" class="col-md-2">
-                <img :src="classroomAddImageUrl" class="rounded shadow-sm" style="max-height: 60px;" alt="">
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
+      </FormCard>
     </template>
 
     <template #content>
@@ -171,53 +156,27 @@ onBeforeMount(async () => {
     </template>
 
     <template #modals>
-      <div class="modal fade" id="editClassroomModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-light">
-              <h5 class="modal-title">Редактировать кабинет</h5>
-              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-              <div class="row g-3">
-                <div class="col-12">
-                  <label class="form-label">Номер</label>
-                  <input type="text" class="form-control" v-model="classroomToEdit.number" required />
-                </div>
-                <div class="col-12">
-                  <label class="form-label">Вместимость</label>
-                  <input type="number" class="form-control" v-model="classroomToEdit.capacity" min="1" required />
-                </div>
-                <div class="col-12">
-                  <label class="form-label">Картинка</label>
-                  <input class="form-control" type="file" ref="classroomEditPictureRef" @change="classroomEditPictureChange" />
-                </div>
-                <div v-if="classroomEditImageUrl" class="col-12">
-                  <img :src="classroomEditImageUrl" class="rounded shadow-sm" style="max-height: 60px;" alt="">
-                </div>
-              </div>
-            </div>
-            <div class="modal-footer bg-light">
-              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
-              <button type="button" class="btn btn-primary" :disabled="saving" data-bs-dismiss="modal" @click="onUpdateClassroom">Сохранить</button>
-            </div>
+      <EditModal id="editClassroomModal" title="Редактировать кабинет" :disabled="saving" @save="onUpdateClassroom">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label">Номер</label>
+            <input type="text" class="form-control" v-model="classroomToEdit.number" required />
+          </div>
+          <div class="col-12">
+            <label class="form-label">Вместимость</label>
+            <input type="number" class="form-control" v-model="classroomToEdit.capacity" min="1" required />
+          </div>
+          <div class="col-12">
+            <label class="form-label">Картинка</label>
+            <input class="form-control" type="file" ref="classroomEditPictureRef" @change="classroomEditPictureChange" />
+          </div>
+          <div v-if="classroomEditImageUrl" class="col-12">
+            <img :src="classroomEditImageUrl" class="rounded shadow-sm" style="max-height: 60px;" alt="">
           </div>
         </div>
-      </div>
+      </EditModal>
 
-      <div class="modal fade" id="classroomPictureModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
-          <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header border-0">
-              <h5 class="modal-title">Просмотр</h5>
-              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body text-center pb-4">
-              <img :src="classroomModalPictureUrl" class="img-fluid rounded" style="max-height: 75vh;" alt="">
-            </div>
-          </div>
-        </div>
-      </div>
+      <ImagePreviewModal id="classroomPictureModal" :url="classroomModalPictureUrl" />
     </template>
   </CrudPage>
 </template>

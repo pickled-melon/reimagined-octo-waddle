@@ -1,12 +1,14 @@
 <script setup>
 import { ref, onBeforeMount } from 'vue';
-import axios from 'axios';
 import { useCrud } from '@/composables/useCrud';
 import CrudPage from '@/components/CrudPage.vue';
+import FormCard from '@/components/FormCard.vue';
+import EditModal from '@/components/EditModal.vue';
 
 const {
   items, totalCount, currentPage, pageSize, stats,
-  users, selectedUserId, fetchUsers, fetchData, fetchStats, onRemove
+  users, selectedUserId, fetchUsers, fetchData, fetchStats,
+  createItem, updateItem, onRemove
 } = useCrud('/api/study-years/');
 
 const studyYearStatsConfig = [
@@ -20,10 +22,8 @@ const studyYearToAdd = ref({});
 const studyYearToEdit = ref({});
 
 async function onStudyYearAdd() {
-  await axios.post('/api/study-years/', { ...studyYearToAdd.value });
+  await createItem({ ...studyYearToAdd.value });
   studyYearToAdd.value = {};
-  await fetchData(1);
-  await fetchStats();
 }
 
 function onStudyYearEditClick(item) {
@@ -31,18 +31,15 @@ function onStudyYearEditClick(item) {
 }
 
 async function onUpdateStudyYear() {
-  await axios.put(`/api/study-years/${studyYearToEdit.value.id}/`, {
+  await updateItem(studyYearToEdit.value.id, {
     year: studyYearToEdit.value.year,
     max_weekly_hours: studyYearToEdit.value.max_weekly_hours,
     max_daily_hours: studyYearToEdit.value.max_daily_hours,
   });
-  await fetchData(currentPage.value);
-  await fetchStats();
 }
 
 async function onDeleteYear(item) {
   await onRemove(item.id, `Удалить ${item.year} класс?`);
-  await fetchStats();
 }
 
 function difficultyBadgeClass(score) {
@@ -74,32 +71,25 @@ onBeforeMount(async () => {
     @update:current-page="currentPage = $event"
   >
     <template #form>
-      <div class="card shadow-sm mb-3 border-0">
-        <div class="card-header bg-white border-bottom-0 pt-3">
-          <i class="bi bi-plus-circle me-2 text-primary"></i>Добавить год
+      <FormCard title="Добавить год" @submit="onStudyYearAdd">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label">Год</label>
+            <input type="number" class="form-control" v-model="studyYearToAdd.year" min="1" max="11" required />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Макс. недельная нагрузка</label>
+            <input type="number" class="form-control" v-model="studyYearToAdd.max_weekly_hours" required />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Макс. дневная нагрузка</label>
+            <input type="number" class="form-control" v-model="studyYearToAdd.max_daily_hours" required />
+          </div>
+          <div class="col-md-2">
+            <button class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Добавить</button>
+          </div>
         </div>
-        <div class="card-body">
-          <form @submit.prevent="onStudyYearAdd">
-            <div class="row g-3 align-items-end">
-              <div class="col-md-3">
-                <label class="form-label">Год</label>
-                <input type="number" class="form-control" v-model="studyYearToAdd.year" min="1" max="11" required />
-              </div>
-              <div class="col-md-4">
-                <label class="form-label">Макс. недельная нагрузка</label>
-                <input type="number" class="form-control" v-model="studyYearToAdd.max_weekly_hours" required />
-              </div>
-              <div class="col-md-3">
-                <label class="form-label">Макс. дневная нагрузка</label>
-                <input type="number" class="form-control" v-model="studyYearToAdd.max_daily_hours" required />
-              </div>
-              <div class="col-md-2">
-                <button class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Добавить</button>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
+      </FormCard>
     </template>
 
     <template #content>
@@ -149,35 +139,20 @@ onBeforeMount(async () => {
     </template>
 
     <template #modals>
-      <div class="modal fade" id="editStudyYearModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-light">
-              <h5 class="modal-title">Редактировать</h5>
-              <button class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-              <div class="mb-3">
-                <label class="form-label">Год</label>
-                <input type="number" class="form-control" v-model="studyYearToEdit.year" />
-              </div>
-              <div class="mb-3">
-                <label class="form-label">Макс. недельная</label>
-                <input type="number" class="form-control" v-model="studyYearToEdit.max_weekly_hours" />
-              </div>
-              <div class="mb-3">
-                <label class="form-label">Макс. дневная</label>
-                <input type="number" class="form-control" v-model="studyYearToEdit.max_daily_hours" />
-              </div>
-            </div>
-            <div class="modal-footer bg-light">
-              <button class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
-              <button class="btn btn-primary" data-bs-dismiss="modal" @click="onUpdateStudyYear">Сохранить</button>
-            </div>
-          </div>
+      <EditModal id="editStudyYearModal" title="Редактировать" @save="onUpdateStudyYear">
+        <div class="mb-3">
+          <label class="form-label">Год</label>
+          <input type="number" class="form-control" v-model="studyYearToEdit.year" />
         </div>
-      </div>
+        <div class="mb-3">
+          <label class="form-label">Макс. недельная</label>
+          <input type="number" class="form-control" v-model="studyYearToEdit.max_weekly_hours" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Макс. дневная</label>
+          <input type="number" class="form-control" v-model="studyYearToEdit.max_daily_hours" />
+        </div>
+      </EditModal>
     </template>
   </CrudPage>
 </template>
-

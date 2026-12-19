@@ -1,12 +1,17 @@
 <script setup>
 import { ref, onBeforeMount } from 'vue';
-import axios from 'axios';
 import { useCrud } from '@/composables/useCrud';
+import { getAll } from '@/api';
 import CrudPage from '@/components/CrudPage.vue';
+import FormCard from '@/components/FormCard.vue';
+import EditModal from '@/components/EditModal.vue';
+import SubjectAlbumModal from '@/components/SubjectAlbumModal.vue';
+import ImagePreviewModal from '@/components/ImagePreviewModal.vue';
 
 const {
   items, totalCount, currentPage, pageSize, stats,
-  users, selectedUserId, fetchUsers, fetchData, fetchStats, onRemove
+  users, selectedUserId, fetchUsers, fetchData, fetchStats,
+  createItem, updateItem, onRemove
 } = useCrud('/api/subjects/');
 
 const subjectStatsConfig = [
@@ -22,8 +27,6 @@ const formLoading = ref(true);
 const subjectToAdd = ref({ classrooms: [], groups: [] });
 const subjectToEdit = ref({ classrooms: [], groups: [] });
 
-const albumPictureRef = ref();
-const albumAddImagesUrls = ref([]);
 const albumSubject = ref({});
 const albumPictures = ref([]);
 const viewPictureUrl = ref('');
@@ -40,39 +43,29 @@ function difficultyBadgeClass(score) {
   return 'text-bg-success';
 }
 
-async function fetchClassrooms() {
-  const r = await axios.get('/api/classrooms/?page_size=1000');
-  classrooms.value = r.data.results;
-}
-
-async function fetchGroups() {
-  const r = await axios.get('/api/study-groups/?page_size=1000');
-  groups.value = r.data.results;
-}
-
 function groupName(id) {
   const group = groups.value.find(g => g.id === id);
   return group ? group.name : id;
 }
 
-async function onSubjectAdd() {
+function buildSubjectForm(subject, defaultType) {
   const formData = new FormData();
-  formData.set('title', subjectToAdd.value.title);
-  formData.set('type', subjectToAdd.value.type || 'classroom');
-  const selected = subjectToAdd.value.classrooms || [];
-  for (const id of selected) {
+  formData.set('title', subject.title);
+  formData.set('type', subject.type || defaultType);
+  for (const id of subject.classrooms || []) {
     formData.append('classrooms', id);
   }
-  const selectedGroups = subjectToAdd.value.groups || [];
-  for (const id of selectedGroups) {
+  for (const id of subject.groups || []) {
     formData.append('groups', id);
   }
-  await axios.post('/api/subjects/', formData, {
+  return formData;
+}
+
+async function onSubjectAdd() {
+  await createItem(buildSubjectForm(subjectToAdd.value, 'classroom'), {
     headers: { 'Content-Type': 'multipart/form-data' }
   });
   subjectToAdd.value = { classrooms: [], groups: [] };
-  await fetchData(1);
-  await fetchStats();
 }
 
 function onSubjectEditClick(subject) {
@@ -84,66 +77,26 @@ function onSubjectEditClick(subject) {
 }
 
 async function onUpdateSubject() {
-  const formData = new FormData();
-  formData.set('title', subjectToEdit.value.title);
-  formData.set('type', subjectToEdit.value.type);
-  const selected = subjectToEdit.value.classrooms || [];
-  for (const id of selected) {
-    formData.append('classrooms', id);
-  }
-  const selectedGroups = subjectToEdit.value.groups || [];
-  for (const id of selectedGroups) {
-    formData.append('groups', id);
-  }
-  await axios.put(`/api/subjects/${subjectToEdit.value.id}/`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
-  });
-  await fetchData(currentPage.value);
-  await fetchStats();
+  await updateItem(
+    subjectToEdit.value.id,
+    buildSubjectForm(subjectToEdit.value),
+    { headers: { 'Content-Type': 'multipart/form-data' } }
+  );
 }
 
 async function onDeleteSubject(item) {
   await onRemove(item.id, `Удалить дисциплину "${item.title}"?`);
-  await fetchStats();
 }
 
 function onAlbumEditClick(subject) {
   albumSubject.value = { ...subject };
   albumPictures.value = subject.pictures ? [...subject.pictures] : [];
-  albumAddImagesUrls.value = [];
-  if (albumPictureRef.value) albumPictureRef.value.value = '';
 }
 
-function albumAddPicturesChange() {
-  albumAddImagesUrls.value = [];
-  const files = albumPictureRef.value.files;
-  for (let i = 0; i < files.length; i++) {
-    albumAddImagesUrls.value.push(URL.createObjectURL(files[i]));
-  }
-}
-
-async function onAlbumUpload() {
-  const files = albumPictureRef.value.files;
-  for (let i = 0; i < files.length; i++) {
-    const formData = new FormData();
-    formData.append('image', files[i]);
-    formData.set('subject', albumSubject.value.id);
-    await axios.post('/api/subject-pictures/', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
-    });
-  }
-  albumPictureRef.value.value = '';
-  albumAddImagesUrls.value = [];
+async function refreshAlbum() {
   await fetchData(currentPage.value);
   const updated = items.value.find(s => s.id === albumSubject.value.id);
   albumPictures.value = updated && updated.pictures ? [...updated.pictures] : [];
-}
-
-async function onAlbumRemovePicture(picture) {
-  if (!confirm('Удалить фотографию из альбома?')) return;
-  await axios.delete(`/api/subject-pictures/${picture.id}/`);
-  await fetchData(currentPage.value);
-  albumPictures.value = albumPictures.value.filter(p => p.id !== picture.id);
 }
 
 function onShowPicture(url) {
@@ -152,7 +105,10 @@ function onShowPicture(url) {
 
 onBeforeMount(async () => {
   await fetchUsers();
-  await Promise.all([fetchClassrooms(), fetchGroups()]).finally(() => {
+  await Promise.all([
+    getAll('/api/classrooms/').then(data => { classrooms.value = data; }),
+    getAll('/api/study-groups/').then(data => { groups.value = data; }),
+  ]).finally(() => {
     formLoading.value = false;
   });
   await fetchData(1);
@@ -175,44 +131,37 @@ onBeforeMount(async () => {
     @update:current-page="currentPage = $event"
   >
     <template #form>
-      <div class="card shadow-sm mb-3 border-0">
-        <div class="card-header bg-white border-bottom-0 pt-3">
-          <i class="bi bi-plus-circle me-2 text-primary"></i>Добавить дисциплину
+      <FormCard title="Добавить дисциплину" @submit="onSubjectAdd">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label">Название</label>
+            <input class="form-control" v-model="subjectToAdd.title" required />
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Тип</label>
+            <select class="form-select" v-model="subjectToAdd.type">
+              <option v-for="t in SUBJECT_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Требуемые кабинеты</label>
+            <select class="form-select" multiple v-model="subjectToAdd.classrooms" :disabled="classrooms.length === 0">
+              <option disabled v-if="classrooms.length === 0">Загрузка...</option>
+              <option v-for="c in classrooms" :key="c.id" :value="c.id">{{ c.number }}</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Учебные группы</label>
+            <select class="form-select" multiple v-model="subjectToAdd.groups" :disabled="groups.length === 0">
+              <option disabled v-if="groups.length === 0">Загрузка...</option>
+              <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <button class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Добавить</button>
+          </div>
         </div>
-        <div class="card-body">
-          <form @submit.prevent="onSubjectAdd">
-            <div class="row g-3 align-items-end">
-              <div class="col-md-3">
-                <label class="form-label">Название</label>
-                <input class="form-control" v-model="subjectToAdd.title" required />
-              </div>
-              <div class="col-md-2">
-                <label class="form-label">Тип</label>
-                <select class="form-select" v-model="subjectToAdd.type">
-                  <option v-for="t in SUBJECT_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option>
-                </select>
-              </div>
-              <div class="col-md-2">
-                <label class="form-label">Требуемые кабинеты</label>
-                <select class="form-select" multiple v-model="subjectToAdd.classrooms" :disabled="classrooms.length === 0">
-                  <option disabled v-if="classrooms.length === 0">Загрузка...</option>
-                  <option v-for="c in classrooms" :key="c.id" :value="c.id">{{ c.number }}</option>
-                </select>
-              </div>
-              <div class="col-md-3">
-                <label class="form-label">Учебные группы</label>
-                <select class="form-select" multiple v-model="subjectToAdd.groups" :disabled="groups.length === 0">
-                  <option disabled v-if="groups.length === 0">Загрузка...</option>
-                  <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
-                </select>
-              </div>
-              <div class="col-md-2">
-                <button class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Добавить</button>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
+      </FormCard>
     </template>
 
     <template #content>
@@ -283,98 +232,39 @@ onBeforeMount(async () => {
     </template>
 
     <template #modals>
-      <div class="modal fade" id="editSubjectModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-light">
-              <h5 class="modal-title">Редактировать дисциплину</h5>
-              <button class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-              <div v-if="formLoading" class="d-flex justify-content-center py-4">
-                <div class="spinner-border text-primary"></div>
-              </div>
-              <template v-else>
-                <div class="mb-3">
-                  <label class="form-label">Название</label>
-                  <input class="form-control" v-model="subjectToEdit.title" />
-                </div>
-                <div class="mb-3">
-                  <label class="form-label">Тип</label>
-                  <select class="form-select" v-model="subjectToEdit.type">
-                    <option v-for="t in SUBJECT_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option>
-                  </select>
-                </div>
-                <div class="mb-3">
-                  <label class="form-label">Требуемые кабинеты</label>
-                  <select class="form-select" multiple v-model="subjectToEdit.classrooms">
-                    <option v-for="c in classrooms" :key="c.id" :value="c.id">{{ c.number }}</option>
-                  </select>
-                </div>
-                <div class="mb-3">
-                  <label class="form-label">Учебные группы</label>
-                  <select class="form-select" multiple v-model="subjectToEdit.groups">
-                    <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
-                  </select>
-                </div>
-              </template>
-            </div>
-            <div class="modal-footer bg-light">
-              <button class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
-              <button class="btn btn-primary" data-bs-dismiss="modal" @click="onUpdateSubject" :disabled="formLoading">Сохранить</button>
-            </div>
-          </div>
+      <EditModal id="editSubjectModal" title="Редактировать дисциплину" :loading="formLoading" @save="onUpdateSubject">
+        <div class="mb-3">
+          <label class="form-label">Название</label>
+          <input class="form-control" v-model="subjectToEdit.title" />
         </div>
-      </div>
+        <div class="mb-3">
+          <label class="form-label">Тип</label>
+          <select class="form-select" v-model="subjectToEdit.type">
+            <option v-for="t in SUBJECT_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Требуемые кабинеты</label>
+          <select class="form-select" multiple v-model="subjectToEdit.classrooms">
+            <option v-for="c in classrooms" :key="c.id" :value="c.id">{{ c.number }}</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Учебные группы</label>
+          <select class="form-select" multiple v-model="subjectToEdit.groups">
+            <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+          </select>
+        </div>
+      </EditModal>
 
-      <div class="modal fade" id="albumModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
-          <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-light">
-              <h5 class="modal-title"><i class="bi bi-images me-2"></i>Альбом — {{ albumSubject.title }}</h5>
-              <button class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-              <div v-if="albumPictures.length === 0" class="alert alert-info border-0">В альбоме пока нет фотографий.</div>
-              <div v-else class="d-flex gap-3 flex-wrap mb-4">
-                <div v-for="pic in albumPictures" :key="pic.id" class="position-relative">
-                  <img :src="pic.image" class="rounded shadow-sm" style="max-height: 120px; cursor: pointer;" alt="" @click="onShowPicture(pic.image)" data-bs-toggle="modal" data-bs-target="#viewPictureModal">
-                  <button type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1 rounded-circle" @click="onAlbumRemovePicture(pic)">
-                    <i class="bi bi-x"></i>
-                  </button>
-                </div>
-              </div>
-              <hr>
-              <label class="form-label fw-semibold">Добавить фотографии</label>
-              <input class="form-control mb-2" type="file" accept="image/*" multiple ref="albumPictureRef" @change="albumAddPicturesChange" />
-              <div v-if="albumAddImagesUrls.length" class="d-flex gap-2 flex-wrap mt-3">
-                <img v-for="(url, i) in albumAddImagesUrls" :key="i" :src="url" class="rounded shadow-sm" style="max-height: 80px;" alt="">
-              </div>
-            </div>
-            <div class="modal-footer bg-light">
-              <button class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
-              <button class="btn btn-primary" @click="onAlbumUpload" :disabled="albumAddImagesUrls.length === 0">
-                <i class="bi bi-upload me-1"></i>Загрузить
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <SubjectAlbumModal
+        :subject="albumSubject"
+        :pictures="albumPictures"
+        @refresh="refreshAlbum"
+        @show-picture="onShowPicture"
+      />
 
-      <div class="modal fade" id="viewPictureModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
-          <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header border-0">
-              <h5 class="modal-title">Просмотр</h5>
-              <button class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body text-center pb-4">
-              <img :src="viewPictureUrl" class="img-fluid rounded" style="max-height: 75vh;" alt="">
-            </div>
-          </div>
-        </div>
-      </div>
+      <ImagePreviewModal id="viewPictureModal" :url="viewPictureUrl" />
     </template>
   </CrudPage>
 </template>
-

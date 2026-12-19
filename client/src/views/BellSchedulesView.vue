@@ -1,12 +1,14 @@
 <script setup>
 import { ref, onBeforeMount } from 'vue';
-import axios from 'axios';
 import { useCrud } from '@/composables/useCrud';
 import CrudPage from '@/components/CrudPage.vue';
+import FormCard from '@/components/FormCard.vue';
+import EditModal from '@/components/EditModal.vue';
 
 const {
   items, totalCount, currentPage, pageSize, stats,
-  users, selectedUserId, fetchUsers, fetchData, fetchStats, onRemove
+  users, selectedUserId, fetchUsers, fetchData, fetchStats,
+  createItem, updateItem, onRemove
 } = useCrud('/api/bell-schedules/');
 
 const bellStatsConfig = [
@@ -20,10 +22,8 @@ const bellToAdd = ref({});
 const bellToEdit = ref({});
 
 async function onBellAdd() {
-  await axios.post('/api/bell-schedules/', { ...bellToAdd.value });
+  await createItem({ ...bellToAdd.value });
   bellToAdd.value = {};
-  await fetchData(1);
-  await fetchStats();
 }
 
 function onBellEditClick(item) {
@@ -31,18 +31,15 @@ function onBellEditClick(item) {
 }
 
 async function onUpdateBell() {
-  await axios.put(`/api/bell-schedules/${bellToEdit.value.id}/`, {
+  await updateItem(bellToEdit.value.id, {
     lesson_number: bellToEdit.value.lesson_number,
     start_time: bellToEdit.value.start_time,
     end_time: bellToEdit.value.end_time,
   });
-  await fetchData(currentPage.value);
-  await fetchStats();
 }
 
 async function onDeleteBell(item) {
   await onRemove(item.id, `Удалить ${item.lesson_number}-й урок?`);
-  await fetchStats();
 }
 
 function loadBadgeClass(count) {
@@ -74,32 +71,25 @@ onBeforeMount(async () => {
     @update:current-page="currentPage = $event"
   >
     <template #form>
-      <div class="card shadow-sm mb-3 border-0">
-        <div class="card-header bg-white border-bottom-0 pt-3">
-          <i class="bi bi-plus-circle me-2 text-primary"></i>Добавить звонок
+      <FormCard title="Добавить звонок" @submit="onBellAdd">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-2">
+            <label class="form-label">№ урока</label>
+            <input type="number" class="form-control" v-model="bellToAdd.lesson_number" required />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Начало</label>
+            <input type="time" class="form-control" v-model="bellToAdd.start_time" required />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Конец</label>
+            <input type="time" class="form-control" v-model="bellToAdd.end_time" required />
+          </div>
+          <div class="col-md-4">
+            <button class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Добавить</button>
+          </div>
         </div>
-        <div class="card-body">
-          <form @submit.prevent="onBellAdd">
-            <div class="row g-3 align-items-end">
-              <div class="col-md-2">
-                <label class="form-label">№ урока</label>
-                <input type="number" class="form-control" v-model="bellToAdd.lesson_number" required />
-              </div>
-              <div class="col-md-3">
-                <label class="form-label">Начало</label>
-                <input type="time" class="form-control" v-model="bellToAdd.start_time" required />
-              </div>
-              <div class="col-md-3">
-                <label class="form-label">Конец</label>
-                <input type="time" class="form-control" v-model="bellToAdd.end_time" required />
-              </div>
-              <div class="col-md-4">
-                <button class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Добавить</button>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
+      </FormCard>
     </template>
 
     <template #content>
@@ -147,35 +137,20 @@ onBeforeMount(async () => {
     </template>
 
     <template #modals>
-      <div class="modal fade" id="editBellModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-light">
-              <h5 class="modal-title">Редактировать</h5>
-              <button class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-              <div class="mb-3">
-                <label class="form-label">№ урока</label>
-                <input type="number" class="form-control" v-model="bellToEdit.lesson_number" />
-              </div>
-              <div class="mb-3">
-                <label class="form-label">Начало</label>
-                <input type="time" class="form-control" v-model="bellToEdit.start_time" />
-              </div>
-              <div class="mb-3">
-                <label class="form-label">Конец</label>
-                <input type="time" class="form-control" v-model="bellToEdit.end_time" />
-              </div>
-            </div>
-            <div class="modal-footer bg-light">
-              <button class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
-              <button class="btn btn-primary" data-bs-dismiss="modal" @click="onUpdateBell">Сохранить</button>
-            </div>
-          </div>
+      <EditModal id="editBellModal" title="Редактировать" @save="onUpdateBell">
+        <div class="mb-3">
+          <label class="form-label">№ урока</label>
+          <input type="number" class="form-control" v-model="bellToEdit.lesson_number" />
         </div>
-      </div>
+        <div class="mb-3">
+          <label class="form-label">Начало</label>
+          <input type="time" class="form-control" v-model="bellToEdit.start_time" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Конец</label>
+          <input type="time" class="form-control" v-model="bellToEdit.end_time" />
+        </div>
+      </EditModal>
     </template>
   </CrudPage>
 </template>
-

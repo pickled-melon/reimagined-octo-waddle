@@ -136,7 +136,14 @@ REST_FRAMEWORK = {
     ],
 }
 
-from .local import *
+from importlib.util import find_spec
+
+if find_spec(f'{__package__}.local') is not None:
+    from .local import *
+else:
+    SECRET_KEY = 'django-insecure-local-development-only'
+    DEBUG = True
+    ALLOWED_HOSTS = ['127.0.0.1', 'localhost']
 
 if DEBUG:
     INSTALLED_APPS += ['debug_toolbar']

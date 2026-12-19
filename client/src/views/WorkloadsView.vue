@@ -1,14 +1,17 @@
 <script setup>
 import { ref, computed, onBeforeMount } from 'vue';
-import axios from 'axios';
 import { storeToRefs } from 'pinia';
 import useProfileStore from '@/stores/profileStore';
 import { useCrud } from '@/composables/useCrud';
+import { getAll } from '@/api';
 import CrudPage from '@/components/CrudPage.vue';
+import FormCard from '@/components/FormCard.vue';
+import EditModal from '@/components/EditModal.vue';
 
 const {
   items, totalCount, currentPage, pageSize, stats, filters,
-  users, selectedUserId, isSuperuser, fetchUsers, fetchData, fetchStats, onRemove
+  users, selectedUserId, isSuperuser, fetchUsers, fetchData, fetchStats,
+  createItem, updateItem, onRemove
 } = useCrud('/api/workloads/');
 
 const { userRole } = storeToRefs(useProfileStore());
@@ -61,26 +64,9 @@ function setColumnFilter(key, value) {
   filters.value = next;
 }
 
-async function fetchSubjects() {
-  const r = await axios.get('/api/subjects/?page_size=1000');
-  subjects.value = r.data.results;
-}
-
-async function fetchGroups() {
-  const r = await axios.get('/api/study-groups/?page_size=1000');
-  groups.value = r.data.results;
-}
-
-async function fetchProfiles() {
-  const r = await axios.get('/api/profile/?page_size=1000');
-  profiles.value = r.data.results;
-}
-
 async function onAdd() {
-  await axios.post('/api/workloads/', { ...itemToAdd.value });
+  await createItem({ ...itemToAdd.value });
   itemToAdd.value = {};
-  await fetchData(1);
-  await fetchStats();
 }
 
 function onEditClick(item) {
@@ -88,19 +74,16 @@ function onEditClick(item) {
 }
 
 async function onUpdate() {
-  await axios.put(`/api/workloads/${itemToEdit.value.id}/`, {
+  await updateItem(itemToEdit.value.id, {
     hours_count: itemToEdit.value.hours_count,
     study_group: itemToEdit.value.study_group,
     teacher: itemToEdit.value.teacher,
     subject: itemToEdit.value.subject,
   });
-  await fetchData(currentPage.value);
-  await fetchStats();
 }
 
 async function onDeleteWorkload(item) {
   await onRemove(item.id, `Удалить нагрузку "${item.study_group_display} — ${item.subject_display}"?`);
-  await fetchStats();
 }
 
 function progressBarClass(percent) {
@@ -111,7 +94,11 @@ function progressBarClass(percent) {
 
 onBeforeMount(async () => {
   await fetchUsers();
-  await Promise.all([fetchGroups(), fetchProfiles(), fetchSubjects()]).finally(() => {
+  await Promise.all([
+    getAll('/api/study-groups/').then(data => { groups.value = data; }),
+    getAll('/api/profile/').then(data => { profiles.value = data; }),
+    getAll('/api/subjects/').then(data => { subjects.value = data; }),
+  ]).finally(() => {
     formLoading.value = false;
   });
   await fetchData(1);
@@ -133,58 +120,51 @@ onBeforeMount(async () => {
     @update:selected-user-id="selectedUserId = $event"
     @update:current-page="currentPage = $event"
   >
-  <template #header-actions>
-    <a
-      v-if="canExport"
-      :href="exportUrl"
-      target="_blank"
-      rel="noopener"
-      class="btn btn-success btn-sm"
-    >
-      <i class="bi bi-file-earmark-excel me-1"></i>Выгрузить в Excel
-    </a>
-  </template>
+    <template #header-actions>
+      <a
+        v-if="canExport"
+        :href="exportUrl"
+        target="_blank"
+        rel="noopener"
+        class="btn btn-success btn-sm"
+      >
+        <i class="bi bi-file-earmark-excel me-1"></i>Выгрузить в Excel
+      </a>
+    </template>
 
     <template #form>
-      <div class="card shadow-sm mb-3 border-0">
-        <div class="card-header bg-white border-bottom-0 pt-3">
-          <i class="bi bi-plus-circle me-2 text-primary"></i>Добавить нагрузку
+      <FormCard title="Добавить нагрузку" @submit="onAdd">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-2">
+            <label class="form-label">Часы</label>
+            <input type="number" class="form-control" v-model="itemToAdd.hours_count" required />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Группа</label>
+            <select class="form-select" v-model="itemToAdd.study_group" required :disabled="groups.length === 0">
+              <option disabled v-if="groups.length === 0">Загрузка...</option>
+              <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Учитель</label>
+            <select class="form-select" v-model="itemToAdd.teacher" required :disabled="profiles.length === 0">
+              <option disabled v-if="profiles.length === 0">Загрузка...</option>
+              <option v-for="p in profiles" :key="p.id" :value="p.user">{{ teacherLabel(p) }}</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Дисциплина</label>
+            <select class="form-select" v-model="itemToAdd.subject" required :disabled="subjects.length === 0">
+              <option disabled v-if="subjects.length === 0">Загрузка...</option>
+              <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.title }}</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <button class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Добавить</button>
+          </div>
         </div>
-        <div class="card-body">
-          <form @submit.prevent="onAdd">
-            <div class="row g-3 align-items-end">
-              <div class="col-md-2">
-                <label class="form-label">Часы</label>
-                <input type="number" class="form-control" v-model="itemToAdd.hours_count" required />
-              </div>
-              <div class="col-md-3">
-                <label class="form-label">Группа</label>
-                <select class="form-select" v-model="itemToAdd.study_group" required :disabled="groups.length === 0">
-                  <option disabled v-if="groups.length === 0">Загрузка...</option>
-                  <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
-                </select>
-              </div>
-              <div class="col-md-3">
-                <label class="form-label">Учитель</label>
-                <select class="form-select" v-model="itemToAdd.teacher" required :disabled="profiles.length === 0">
-                  <option disabled v-if="profiles.length === 0">Загрузка...</option>
-                  <option v-for="p in profiles" :key="p.id" :value="p.user">{{ teacherLabel(p) }}</option>
-                </select>
-              </div>
-              <div class="col-md-2">
-                <label class="form-label">Дисциплина</label>
-                <select class="form-select" v-model="itemToAdd.subject" required :disabled="subjects.length === 0">
-                  <option disabled v-if="subjects.length === 0">Загрузка...</option>
-                  <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.title }}</option>
-                </select>
-              </div>
-              <div class="col-md-2">
-                <button class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Добавить</button>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
+      </FormCard>
     </template>
 
     <template #content>
@@ -272,50 +252,30 @@ onBeforeMount(async () => {
     </template>
 
     <template #modals>
-      <div class="modal fade" id="editItemModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-light">
-              <h5 class="modal-title">Редактировать нагрузку</h5>
-              <button class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-              <div v-if="formLoading" class="d-flex justify-content-center py-4">
-                <div class="spinner-border text-primary"></div>
-              </div>
-              <template v-else>
-                <div class="mb-3">
-                  <label class="form-label">Часы</label>
-                  <input type="number" class="form-control" v-model="itemToEdit.hours_count" />
-                </div>
-                <div class="mb-3">
-                  <label class="form-label">Группа</label>
-                  <select class="form-select" v-model="itemToEdit.study_group">
-                    <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
-                  </select>
-                </div>
-                <div class="mb-3">
-                  <label class="form-label">Учитель</label>
-                  <select class="form-select" v-model="itemToEdit.teacher">
-                    <option v-for="p in profiles" :key="p.id" :value="p.user">{{ teacherLabel(p) }}</option>
-                  </select>
-                </div>
-                <div class="mb-3">
-                  <label class="form-label">Дисциплина</label>
-                  <select class="form-select" v-model="itemToEdit.subject">
-                    <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.title }}</option>
-                  </select>
-                </div>
-              </template>
-            </div>
-            <div class="modal-footer bg-light">
-              <button class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
-              <button class="btn btn-primary" data-bs-dismiss="modal" @click="onUpdate" :disabled="formLoading">Сохранить</button>
-            </div>
-          </div>
+      <EditModal id="editItemModal" title="Редактировать нагрузку" :loading="formLoading" @save="onUpdate">
+        <div class="mb-3">
+          <label class="form-label">Часы</label>
+          <input type="number" class="form-control" v-model="itemToEdit.hours_count" />
         </div>
-      </div>
+        <div class="mb-3">
+          <label class="form-label">Группа</label>
+          <select class="form-select" v-model="itemToEdit.study_group">
+            <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Учитель</label>
+          <select class="form-select" v-model="itemToEdit.teacher">
+            <option v-for="p in profiles" :key="p.id" :value="p.user">{{ teacherLabel(p) }}</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Дисциплина</label>
+          <select class="form-select" v-model="itemToEdit.subject">
+            <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.title }}</option>
+          </select>
+        </div>
+      </EditModal>
     </template>
   </CrudPage>
 </template>
-

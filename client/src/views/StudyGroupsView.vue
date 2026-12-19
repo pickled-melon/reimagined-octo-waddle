@@ -1,12 +1,15 @@
 <script setup>
 import { ref, onBeforeMount } from 'vue';
-import axios from 'axios';
 import { useCrud } from '@/composables/useCrud';
+import { getAll } from '@/api';
 import CrudPage from '@/components/CrudPage.vue';
+import FormCard from '@/components/FormCard.vue';
+import EditModal from '@/components/EditModal.vue';
 
 const {
   items, totalCount, currentPage, pageSize, stats,
-  users, selectedUserId, fetchUsers, fetchData, fetchStats, onRemove
+  users, selectedUserId, fetchUsers, fetchData, fetchStats,
+  createItem, updateItem, onRemove
 } = useCrud('/api/study-groups/');
 
 const groupStatsConfig = [
@@ -19,19 +22,12 @@ const studyYears = ref([]);
 const itemToAdd = ref({});
 const itemToEdit = ref({});
 
-async function fetchStudyYears() {
-  const r = await axios.get('/api/study-years/?page_size=1000');
-  studyYears.value = r.data.results;
-}
-
 async function onAdd() {
-  await axios.post('/api/study-groups/', {
+  await createItem({
     ...itemToAdd.value,
     enrollment_year: itemToAdd.value.enrollment_year || null,
   });
   itemToAdd.value = {};
-  await fetchData(1);
-  await fetchStats();
 }
 
 function onEditClick(item) {
@@ -39,18 +35,15 @@ function onEditClick(item) {
 }
 
 async function onUpdate() {
-  await axios.patch(`/api/study-groups/${itemToEdit.value.id}/`, {
+  await updateItem(itemToEdit.value.id, {
     students_count: itemToEdit.value.students_count,
     letter: itemToEdit.value.letter,
     enrollment_year: itemToEdit.value.enrollment_year || null,
-  });
-  await fetchData(currentPage.value);
-  await fetchStats();
+  }, { method: 'patch' });
 }
 
 async function onDeleteGroup(item) {
   await onRemove(item.id, `Удалить "${item.name}"?`);
-  await fetchStats();
 }
 
 function loadBarClass(percent) {
@@ -62,7 +55,7 @@ function loadBarClass(percent) {
 
 onBeforeMount(async () => {
   await fetchUsers();
-  await fetchStudyYears();
+  studyYears.value = await getAll('/api/study-years/');
   await fetchData(1);
   await fetchStats();
 });
@@ -83,39 +76,32 @@ onBeforeMount(async () => {
     @update:current-page="currentPage = $event"
   >
     <template #form>
-      <div class="card shadow-sm mb-3 border-0">
-        <div class="card-header bg-white border-bottom-0 pt-3">
-          <i class="bi bi-plus-circle me-2 text-primary"></i>Добавить
+      <FormCard title="Добавить" @submit="onAdd">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-2">
+            <label class="form-label">Кол-во человек</label>
+            <input type="number" class="form-control" v-model="itemToAdd.students_count" required />
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Литера</label>
+            <input class="form-control" maxlength="1" v-model="itemToAdd.letter" required />
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Год</label>
+            <select class="form-select" v-model="itemToAdd.study_year" required :disabled="studyYears.length === 0">
+              <option disabled v-if="studyYears.length === 0">Загрузка...</option>
+              <option v-for="y in studyYears" :key="y.id" :value="y.id">{{ y.year }}</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Год набора</label>
+            <input type="number" class="form-control" min="2000" max="2099" placeholder="2024" v-model="itemToAdd.enrollment_year" />
+          </div>
+          <div class="col-md-2">
+            <button class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Добавить</button>
+          </div>
         </div>
-        <div class="card-body">
-          <form @submit.prevent="onAdd">
-            <div class="row g-3 align-items-end">
-              <div class="col-md-2">
-                <label class="form-label">Кол-во человек</label>
-                <input type="number" class="form-control" v-model="itemToAdd.students_count" required />
-              </div>
-              <div class="col-md-2">
-                <label class="form-label">Литера</label>
-                <input class="form-control" maxlength="1" v-model="itemToAdd.letter" required />
-              </div>
-              <div class="col-md-2">
-                <label class="form-label">Год</label>
-                <select class="form-select" v-model="itemToAdd.study_year" required :disabled="studyYears.length === 0">
-                  <option disabled v-if="studyYears.length === 0">Загрузка...</option>
-                  <option v-for="y in studyYears" :key="y.id" :value="y.id">{{ y.year }}</option>
-                </select>
-              </div>
-              <div class="col-md-2">
-                <label class="form-label">Год набора</label>
-                <input type="number" class="form-control" min="2000" max="2099" placeholder="2024" v-model="itemToAdd.enrollment_year" />
-              </div>
-              <div class="col-md-2">
-                <button class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Добавить</button>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
+      </FormCard>
     </template>
 
     <template #content>
@@ -166,35 +152,20 @@ onBeforeMount(async () => {
     </template>
 
     <template #modals>
-      <div class="modal fade" id="editItemModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-light">
-              <h5 class="modal-title">Редактировать</h5>
-              <button class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-              <div class="mb-3">
-                <label class="form-label">Кол-во человек</label>
-                <input type="number" class="form-control" v-model="itemToEdit.students_count" />
-              </div>
-              <div class="mb-3">
-                <label class="form-label">Литера</label>
-                <input class="form-control" maxlength="1" v-model="itemToEdit.letter" />
-              </div>
-              <div class="mb-3">
-                <label class="form-label">Год набора</label>
-                <input type="number" class="form-control" min="2000" max="2099" placeholder="2024" v-model="itemToEdit.enrollment_year" />
-              </div>
-            </div>
-            <div class="modal-footer bg-light">
-              <button class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
-              <button class="btn btn-primary" data-bs-dismiss="modal" @click="onUpdate">Сохранить</button>
-            </div>
-          </div>
+      <EditModal id="editItemModal" title="Редактировать" @save="onUpdate">
+        <div class="mb-3">
+          <label class="form-label">Кол-во человек</label>
+          <input type="number" class="form-control" v-model="itemToEdit.students_count" />
         </div>
-      </div>
+        <div class="mb-3">
+          <label class="form-label">Литера</label>
+          <input class="form-control" maxlength="1" v-model="itemToEdit.letter" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Год набора</label>
+          <input type="number" class="form-control" min="2000" max="2099" placeholder="2024" v-model="itemToEdit.enrollment_year" />
+        </div>
+      </EditModal>
     </template>
   </CrudPage>
 </template>
-
