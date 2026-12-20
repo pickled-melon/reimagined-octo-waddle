@@ -367,12 +367,12 @@ class UserSubjectViewSet(BaseScheduleViewSet):
 
     def annotate_queryset(self, qs):
         hours_sq = (
-            Workload.objects.filter(user=OuterRef('user'), subject=OuterRef('subject'))
-            .values('user', 'subject').annotate(total=Sum('hours_count')).values('total')
+            Workload.objects.filter(teacher=OuterRef('user'), subject=OuterRef('subject'))
+            .values('teacher', 'subject').annotate(total=Sum('hours_count')).values('total')
         )
         groups_sq = (
-            Workload.objects.filter(user=OuterRef('user'), subject=OuterRef('subject'))
-            .values('user', 'subject').annotate(cnt=Count('study_group', distinct=True)).values('cnt')
+            Workload.objects.filter(teacher=OuterRef('user'), subject=OuterRef('subject'))
+            .values('teacher', 'subject').annotate(cnt=Count('study_group', distinct=True)).values('cnt')
         )
         return qs.annotate(
             assigned_hours=Coalesce(Subquery(hours_sq), 0, output_field=BigIntegerField()),
@@ -512,12 +512,10 @@ class LessonViewSet(BaseScheduleViewSet):
     def get_stats(self, request, *args, **kwargs):
         qs = self.get_queryset()
         total = qs.count()
-        test_count = qs.filter(is_test=True).count()
         teacher_conflicts = qs.values('week_day', 'bell_schedule', 'workload__teacher').annotate(c=Count('id')).filter(c__gt=1).count()
         group_conflicts = qs.values('week_day', 'bell_schedule', 'workload__study_group').annotate(c=Count('id')).filter(c__gt=1).count()
         stats = {
             'count': total,
-            'test_count': test_count,
             'teacher_conflicts': teacher_conflicts,
             'group_conflicts': group_conflicts,
         }
@@ -532,7 +530,7 @@ class LessonViewSet(BaseScheduleViewSet):
             'classroom',
             'bell_schedule',
         )
-        headers = ['День недели', '№ урока', 'Время', 'Группа', 'Предмет', 'Учитель', 'Кабинет', 'Контрольная']
+        headers = ['День недели', '№ урока', 'Время', 'Группа', 'Предмет', 'Учитель', 'Кабинет']
         week_days = dict(Lesson.WEEK_DAYS)
         rows = []
         for lesson in qs:
@@ -545,6 +543,5 @@ class LessonViewSet(BaseScheduleViewSet):
                 lesson.workload.subject.title,
                 user_short_name(lesson.workload.teacher),
                 lesson.classroom.number,
-                'Да' if lesson.is_test else 'Нет',
             ])
         return build_xlsx_response(headers, rows, 'Расписание', 'lessons')

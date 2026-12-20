@@ -107,7 +107,6 @@ entity "Lesson" as lesson {
     user_id : bigint <<FK>>
     --
     * week_day : smallint <<UQ>>
-    * is_test : boolean
 }
 
 entity "SubjectPicture" as subject_picture {

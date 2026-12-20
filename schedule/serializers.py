@@ -291,7 +291,7 @@ class LessonSerializer(OwnedModelSerializer):
     class Meta:
         model = Lesson
         fields = [
-            'id', 'week_day', 'week_day_display', 'is_test', 'workload', 'classroom',
+            'id', 'week_day', 'week_day_display', 'workload', 'classroom',
             'bell_schedule', 'workload_display', 'teacher_display', 'classroom_display',
             'bell_schedule_display', 'user', 'user_display',
             'teacher_id', 'study_group_id', 'subject_id', 'study_group_display', 'subject_display',
@@ -312,7 +312,4 @@ class LessonSerializer(OwnedModelSerializer):
         b = obj.bell_schedule
         if b is None:
             return '-'
-        time_str = f"{b.start_time:%H:%M}–{b.end_time:%H:%M}"
-        if b.lesson_number <= 8:
-            return f"{b.lesson_number}-й урок ({time_str})"
-        return time_str
+        return f"{b.lesson_number}-й урок"

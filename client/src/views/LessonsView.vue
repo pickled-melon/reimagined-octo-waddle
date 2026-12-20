@@ -81,7 +81,6 @@ function resetColumnFilters() {
 
 const lessonStatsConfig = [
   { key: 'count', label: 'Всего уроков' },
-  { key: 'test_count', label: 'Контрольных' },
   { key: 'teacher_conflicts', label: 'Конфликты учителей' },
   { key: 'group_conflicts', label: 'Конфликты групп' },
 ];
@@ -131,7 +130,6 @@ function onEditClick(item) {
 async function onUpdate() {
   await updateItem(itemToEdit.value.id, {
     week_day: itemToEdit.value.week_day,
-    is_test: itemToEdit.value.is_test,
     workload: itemToEdit.value.workload,
     classroom: itemToEdit.value.classroom,
     bell_schedule: itemToEdit.value.bell_schedule,
@@ -196,32 +194,26 @@ onBeforeMount(async () => {
               <option v-for="d in WEEK_DAYS" :key="d.value" :value="d.value">{{ d.label }}</option>
             </select>
           </div>
-          <div class="col-md-3">
+          <div class="col-md-4">
             <label class="form-label">Нагрузка</label>
             <select class="form-select" v-model="itemToAdd.workload" required :disabled="workloads.length === 0">
-              <option disabled v-if="workloads.length === 0">Загрузка...</option>
+              <option v-if="workloads.length === 0" :value="itemToAdd.workload">Загрузка...</option>
               <option v-for="w in workloads" :key="w.id" :value="w.id">{{ workloadLabel(w) }}</option>
             </select>
           </div>
-          <div class="col-md-2">
+          <div class="col-md-3">
             <label class="form-label">Кабинет</label>
             <select class="form-select" v-model="itemToAdd.classroom" required :disabled="classrooms.length === 0">
-              <option disabled v-if="classrooms.length === 0">Загрузка...</option>
+              <option v-if="classrooms.length === 0" :value="itemToAdd.classroom">Загрузка...</option>
               <option v-for="c in classrooms" :key="c.id" :value="c.id">Каб. {{ c.number }}</option>
             </select>
           </div>
           <div class="col-md-2">
             <label class="form-label">Слот</label>
             <select class="form-select" v-model="itemToAdd.bell_schedule" required :disabled="bells.length === 0">
-              <option disabled v-if="bells.length === 0">Загрузка...</option>
+              <option v-if="bells.length === 0" :value="itemToAdd.bell_schedule">Загрузка...</option>
               <option v-for="b in bells" :key="b.id" :value="b.id">{{ bellLabel(b) }}</option>
             </select>
-          </div>
-          <div class="col-md-2">
-            <div class="form-check mt-4">
-              <input class="form-check-input" type="checkbox" v-model="itemToAdd.is_test" id="isTestAdd" />
-              <label class="form-check-label" for="isTestAdd">Контрольная</label>
-            </div>
           </div>
           <div class="col-md-1">
             <button class="btn btn-primary w-100"><i class="bi bi-plus-lg"></i></button>
@@ -255,7 +247,6 @@ onBeforeMount(async () => {
               <th>Предмет</th>
               <th>Учитель</th>
               <th>Кабинет</th>
-              <th>Контр.</th>
               <th>Автор</th>
               <th class="text-end">Действия</th>
             </tr>
@@ -275,8 +266,8 @@ onBeforeMount(async () => {
               <th>
                 <div class="input-group input-group-sm">
                   <select class="form-select form-select-sm" :disabled="groups.length === 0" :value="filters.group || ''" @change="setColumnFilter('group', $event.target.value)">
-                    <option value="">Все</option>
-                    <option disabled v-if="groups.length === 0">Загрузка...</option>
+                    <option v-if="groups.length === 0" :value="filters.group || ''">Загрузка...</option>
+                    <option v-else value="">Все</option>
                     <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
                   </select>
                   <button v-if="filters.group" class="btn btn-outline-secondary" type="button" @click="setColumnFilter('group', '')">
@@ -288,8 +279,8 @@ onBeforeMount(async () => {
               <th>
                 <div class="input-group input-group-sm">
                   <select class="form-select form-select-sm" :disabled="profiles.length === 0" :value="filters.teacher || ''" @change="setColumnFilter('teacher', $event.target.value)">
-                    <option value="">Все</option>
-                    <option disabled v-if="profiles.length === 0">Загрузка...</option>
+                    <option v-if="profiles.length === 0" :value="filters.teacher || ''">Загрузка...</option>
+                    <option v-else value="">Все</option>
                     <option v-for="p in profiles" :key="p.id" :value="p.user">{{ p.user_display }}</option>
                   </select>
                   <button v-if="filters.teacher" class="btn btn-outline-secondary" type="button" @click="setColumnFilter('teacher', '')">
@@ -297,7 +288,6 @@ onBeforeMount(async () => {
                   </button>
                 </div>
               </th>
-              <th></th>
               <th></th>
               <th></th>
               <th class="text-end">
@@ -336,10 +326,6 @@ onBeforeMount(async () => {
                   :class="{ 'filter-cell-active': isActiveFilter('classroom', item.classroom) }"
                   @click="onFilterClick('classroom', item.classroom)"
                 >Каб. {{ item.classroom_display }}</span>
-              </td>
-              <td>
-                <span v-if="item.is_test" class="badge text-bg-danger rounded-pill">Да</span>
-                <span v-else class="text-muted">—</span>
               </td>
               <td class="text-muted"><i class="bi bi-person-circle me-1"></i>{{ item.user_display }}</td>
               <td class="text-end">
@@ -395,10 +381,6 @@ onBeforeMount(async () => {
           <select class="form-select" v-model="itemToEdit.bell_schedule">
             <option v-for="b in bells" :key="b.id" :value="b.id">{{ bellLabel(b) }}</option>
           </select>
-        </div>
-        <div class="form-check">
-          <input class="form-check-input" type="checkbox" v-model="itemToEdit.is_test" id="isTestEdit" />
-          <label class="form-check-label" for="isTestEdit">Контрольная</label>
         </div>
       </EditModal>
     </template>

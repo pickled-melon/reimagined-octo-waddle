@@ -180,7 +180,6 @@ class Lesson(models.Model):
         (6, 'Суббота'),
     ]
     week_day = models.PositiveSmallIntegerField(choices=WEEK_DAYS, verbose_name="День недели")
-    is_test = models.BooleanField(default=False, verbose_name="Контрольная работа")
     workload = models.ForeignKey(Workload, on_delete=models.CASCADE, related_name='lessons', verbose_name="Нагрузка")
     classroom = models.ForeignKey(Classroom, on_delete=models.PROTECT, related_name='lessons', verbose_name="Кабинет")
     bell_schedule = models.ForeignKey(BellSchedule, on_delete=models.PROTECT, related_name='lessons', verbose_name="Слот расписания")

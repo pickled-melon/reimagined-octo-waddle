@@ -9,3 +9,10 @@ html, body, #app {
   top: 0;
   z-index: 10;
 }
+
+.form-select:disabled {
+  background-color: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  -webkit-text-fill-color: var(--bs-body-color);
+  opacity: 1;
+}

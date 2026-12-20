@@ -460,7 +460,6 @@ class Command(BaseCommand):
 
             Lesson.objects.create(
                 week_day=week_day,
-                is_test=random.choice([True, False]),
                 workload=workload,
                 classroom=classroom,
                 bell_schedule=bell,

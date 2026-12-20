@@ -139,14 +139,14 @@ onBeforeMount(async () => {
           <div class="col-md-2">
             <label class="form-label">Требуемые кабинеты</label>
             <select class="form-select" multiple v-model="subjectToAdd.classrooms" :disabled="classrooms.length === 0">
-              <option disabled v-if="classrooms.length === 0">Загрузка...</option>
+              <option v-if="classrooms.length === 0">Загрузка...</option>
               <option v-for="c in classrooms" :key="c.id" :value="c.id">{{ c.number }}</option>
             </select>
           </div>
           <div class="col-md-3">
             <label class="form-label">Учебные группы</label>
             <select class="form-select" multiple v-model="subjectToAdd.groups" :disabled="groups.length === 0">
-              <option disabled v-if="groups.length === 0">Загрузка...</option>
+              <option v-if="groups.length === 0">Загрузка...</option>
               <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
             </select>
           </div>

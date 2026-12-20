@@ -82,14 +82,14 @@ onBeforeMount(async () => {
           <div class="col-md-5">
             <label class="form-label">Учитель</label>
             <select class="form-select" v-model="itemToAdd.user" required :disabled="profiles.length === 0">
-              <option disabled v-if="profiles.length === 0">Загрузка...</option>
+              <option v-if="profiles.length === 0" :value="itemToAdd.user">Загрузка...</option>
               <option v-for="p in profiles" :key="p.id" :value="p.user">{{ teacherLabel(p) }}</option>
             </select>
           </div>
           <div class="col-md-5">
             <label class="form-label">Дисциплина</label>
             <select class="form-select" v-model="itemToAdd.subject" required :disabled="subjects.length === 0">
-              <option disabled v-if="subjects.length === 0">Загрузка...</option>
+              <option v-if="subjects.length === 0" :value="itemToAdd.subject">Загрузка...</option>
               <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.title }}</option>
             </select>
           </div>

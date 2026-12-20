@@ -192,6 +192,24 @@ class UserSubjectViewSetTestCase(BaseTestCase):
         assert data['results'][0]['user'] == us.user_id
         assert data['results'][0]['subject'] == us.subject_id
 
+    def test_assigned_load_uses_workload_teacher(self):
+        teacher = baker.make(User)
+        other_teacher = baker.make(User)
+        author = baker.make(User)
+        subject = baker.make('schedule.Subject', title=seq('subject-'))
+        year = baker.make('schedule.StudyYear', year=seq(1), max_weekly_hours=32, max_daily_hours=7)
+        group1 = baker.make('schedule.StudyGroup', study_year=year, letter='А')
+        group2 = baker.make('schedule.StudyGroup', study_year=year, letter='Б')
+        group3 = baker.make('schedule.StudyGroup', study_year=year, letter='В')
+        baker.make('schedule.UserSubject', user=teacher, subject=subject)
+        baker.make('schedule.Workload', teacher=teacher, subject=subject, study_group=group1, hours_count=4, user=author)
+        baker.make('schedule.Workload', teacher=teacher, subject=subject, study_group=group2, hours_count=6, user=author)
+        baker.make('schedule.Workload', teacher=other_teacher, subject=subject, study_group=group3, hours_count=8, user=teacher)
+        r = self.client.get('/api/user-subjects/')
+        data = r.json()
+        assert data['results'][0]['assigned_hours'] == 10
+        assert data['results'][0]['assigned_groups'] == 2
+
     def test_create_user_subject(self):
         user = baker.make(User)
         subject = baker.make('schedule.Subject', title=seq('subject-'))
@@ -402,12 +420,12 @@ class LessonViewSetTestCase(BaseTestCase):
         self.bell = baker.make('schedule.BellSchedule', lesson_number=1, start_time='08:00', end_time='08:45')
 
     def test_get_list(self):
-        lesson = baker.make('schedule.Lesson', workload=self.workload, classroom=self.classroom, bell_schedule=self.bell, week_day=1, is_test=False)
+        baker.make('schedule.Lesson', workload=self.workload, classroom=self.classroom, bell_schedule=self.bell, week_day=1)
         r = self.client.get('/api/lessons/')
         data = r.json()
         assert len(data['results']) == 1
         assert data['results'][0]['week_day'] == 1
-        assert data['results'][0]['is_test'] is False
+        assert 'is_test' not in data['results'][0]
         assert data['results'][0]['workload'] == self.workload.id
         assert data['results'][0]['classroom'] == self.classroom.id
         assert data['results'][0]['bell_schedule'] == self.bell.id
@@ -415,7 +433,6 @@ class LessonViewSetTestCase(BaseTestCase):
     def test_create_lesson(self):
         r = self.client.post('/api/lessons/', {
             'week_day': 2,
-            'is_test': True,
             'workload': self.workload.id,
             'classroom': self.classroom.id,
             'bell_schedule': self.bell.id,
@@ -424,21 +441,20 @@ class LessonViewSetTestCase(BaseTestCase):
         assert Lesson.objects.count() == 1
         lesson = Lesson.objects.first()
         assert lesson.week_day == 2
-        assert lesson.is_test is True
 
     def test_update_lesson(self):
-        lesson = baker.make('schedule.Lesson', workload=self.workload, classroom=self.classroom, bell_schedule=self.bell, week_day=1, is_test=False)
+        lesson = baker.make('schedule.Lesson', workload=self.workload, classroom=self.classroom, bell_schedule=self.bell, week_day=1)
         r = self.client.patch(f'/api/lessons/{lesson.id}/', {
-            'is_test': True,
+            'week_day': 2,
         })
         assert r.status_code == 200
         lesson.refresh_from_db()
-        assert lesson.is_test is True
+        assert lesson.week_day == 2
 
     def test_delete_lesson(self):
         bells = baker.make('schedule.BellSchedule', 5, lesson_number=seq(2), start_time='08:00', end_time='08:45')
         lessons = [
-            baker.make('schedule.Lesson', workload=self.workload, classroom=self.classroom, bell_schedule=b, week_day=1, is_test=False)
+            baker.make('schedule.Lesson', workload=self.workload, classroom=self.classroom, bell_schedule=b, week_day=1)
             for b in bells
         ]
         r = self.client.get('/api/lessons/')

@@ -86,12 +86,6 @@ async function onDeleteWorkload(item) {
   await onRemove(item.id, `Удалить нагрузку "${item.study_group_display} — ${item.subject_display}"?`);
 }
 
-function progressBarClass(percent) {
-  if (percent >= 100) return 'bg-success';
-  if (percent > 0) return 'bg-warning';
-  return 'bg-danger';
-}
-
 onBeforeMount(async () => {
   await fetchUsers();
   await Promise.all([
@@ -142,21 +136,21 @@ onBeforeMount(async () => {
           <div class="col-md-3">
             <label class="form-label">Группа</label>
             <select class="form-select" v-model="itemToAdd.study_group" required :disabled="groups.length === 0">
-              <option disabled v-if="groups.length === 0">Загрузка...</option>
+              <option v-if="groups.length === 0" :value="itemToAdd.study_group">Загрузка...</option>
               <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
             </select>
           </div>
           <div class="col-md-3">
             <label class="form-label">Учитель</label>
             <select class="form-select" v-model="itemToAdd.teacher" required :disabled="profiles.length === 0">
-              <option disabled v-if="profiles.length === 0">Загрузка...</option>
+              <option v-if="profiles.length === 0" :value="itemToAdd.teacher">Загрузка...</option>
               <option v-for="p in profiles" :key="p.id" :value="p.user">{{ teacherLabel(p) }}</option>
             </select>
           </div>
           <div class="col-md-2">
             <label class="form-label">Дисциплина</label>
             <select class="form-select" v-model="itemToAdd.subject" required :disabled="subjects.length === 0">
-              <option disabled v-if="subjects.length === 0">Загрузка...</option>
+              <option v-if="subjects.length === 0" :value="itemToAdd.subject">Загрузка...</option>
               <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.title }}</option>
             </select>
           </div>
@@ -172,7 +166,7 @@ onBeforeMount(async () => {
         <table class="table table-hover align-middle mb-0 bg-white">
           <thead class="table-light sticky-top">
             <tr>
-              <th>План / Факт</th>
+              <th>Факт / План</th>
               <th>Группа</th>
               <th>Учитель</th>
               <th>Дисциплина</th>
@@ -184,8 +178,8 @@ onBeforeMount(async () => {
               <th>
                 <div class="input-group input-group-sm">
                   <select class="form-select form-select-sm" :disabled="groups.length === 0" :value="filters.group || ''" @change="setColumnFilter('group', $event.target.value)">
-                    <option value="">Все</option>
-                    <option disabled v-if="groups.length === 0">Загрузка...</option>
+                    <option v-if="groups.length === 0" :value="filters.group || ''">Загрузка...</option>
+                    <option v-else value="">Все</option>
                     <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
                   </select>
                   <button v-if="filters.group" class="btn btn-outline-secondary" type="button" @click="setColumnFilter('group', '')">
@@ -196,8 +190,8 @@ onBeforeMount(async () => {
               <th>
                 <div class="input-group input-group-sm">
                   <select class="form-select form-select-sm" :disabled="profiles.length === 0" :value="filters.teacher || ''" @change="setColumnFilter('teacher', $event.target.value)">
-                    <option value="">Все</option>
-                    <option disabled v-if="profiles.length === 0">Загрузка...</option>
+                    <option v-if="profiles.length === 0" :value="filters.teacher || ''">Загрузка...</option>
+                    <option v-else value="">Все</option>
                     <option v-for="p in profiles" :key="p.id" :value="p.user">{{ teacherLabel(p) }}</option>
                   </select>
                   <button v-if="filters.teacher" class="btn btn-outline-secondary" type="button" @click="setColumnFilter('teacher', '')">
@@ -208,8 +202,8 @@ onBeforeMount(async () => {
               <th>
                 <div class="input-group input-group-sm">
                   <select class="form-select form-select-sm" :disabled="subjects.length === 0" :value="filters.subject || ''" @change="setColumnFilter('subject', $event.target.value)">
-                    <option value="">Все</option>
-                    <option disabled v-if="subjects.length === 0">Загрузка...</option>
+                    <option v-if="subjects.length === 0" :value="filters.subject || ''">Загрузка...</option>
+                    <option v-else value="">Все</option>
                     <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.title }}</option>
                   </select>
                   <button v-if="filters.subject" class="btn btn-outline-secondary" type="button" @click="setColumnFilter('subject', '')">
@@ -224,13 +218,11 @@ onBeforeMount(async () => {
           <tbody>
             <tr v-for="item in items" :key="item.id">
               <td style="min-width: 120px;">
-                <div class="d-flex justify-content-between small mb-1">
-                  <span>{{ item.hours_count }} ч. / <strong>{{ item.distributed_lessons }} ч.</strong></span>
-                  <span v-if="item.unassigned_hours > 0" class="text-danger ms-2" :title="'Осталось распределить: ' + item.unassigned_hours">-{{ item.unassigned_hours }}</span>
-                  <i v-else class="bi bi-check-circle-fill text-success ms-2" title="Полностью распределено"></i>
+                <div class="small mb-1">
+                  <span><strong>{{ item.distributed_lessons }} ч.</strong> / {{ item.hours_count }} ч.</span>
                 </div>
                 <div class="progress" style="height: 6px;">
-                  <div class="progress-bar" :class="progressBarClass(item.progress_percent)" :style="{ width: item.progress_percent + '%' }"></div>
+                  <div class="progress-bar bg-primary" :style="{ width: item.progress_percent + '%' }"></div>
                 </div>
               </td>
               <td>{{ item.study_group_display }}</td>
