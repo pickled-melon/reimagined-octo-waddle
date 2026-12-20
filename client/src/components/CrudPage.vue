@@ -118,8 +118,3 @@ function formatStat(value, format) {
   padding-right: 4px;
 }
 </style>
-<!--
-1. Переделать функцию def list(self, request, *args, **kwargs)
-
-1. Упростить def annotate_queryset
--->

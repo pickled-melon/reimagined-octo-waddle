@@ -1,3 +1,5 @@
+import time
+
 from django.test import TestCase
 from rest_framework.test import APIClient
 from model_bakery import baker
@@ -15,6 +17,18 @@ class BaseTestCase(TestCase):
         )
         self.client.force_authenticate(user=self.user)
 
+    def create_user_with_role(self, role, username):
+        user = User.objects.create(username=username)
+        user.profile.role = role
+        user.profile.save()
+        return user
+
+    def activate_totp(self):
+        session = self.client.session
+        session['totp_activated'] = True
+        session['totp_timeout'] = int(time.time()) + 600
+        session.save()
+
 
 class ProfileViewSetTestCase(BaseTestCase):
     def test_register_endpoint_removed(self):
@@ -25,6 +39,32 @@ class ProfileViewSetTestCase(BaseTestCase):
         })
         assert r.status_code in (403, 404)
         assert not User.objects.filter(username='newuser').exists()
+
+    def test_update_profile_names_and_role(self):
+        user = User.objects.create(
+            username='profile-user',
+            first_name='Старое',
+            last_name='Старая',
+        )
+        profile = user.profile
+        r = self.client.patch(f'/api/profile/{profile.id}/', {
+            'first_name': 'Иван',
+            'last_name': 'Петров',
+            'patronymic_name': 'Сергеевич',
+            'role': Profile.Role.METHODIST,
+        }, format='json')
+        assert r.status_code == 200
+        user.refresh_from_db()
+        profile.refresh_from_db()
+        assert user.first_name == 'Иван'
+        assert user.last_name == 'Петров'
+        assert profile.patronymic_name == 'Сергеевич'
+        assert profile.role == Profile.Role.METHODIST
+        data = r.json()
+        assert data['first_name'] == 'Иван'
+        assert data['last_name'] == 'Петров'
+        assert data['user_display'] == 'Петров Иван Сергеевич'
+        assert data['role_display'] == 'Методист'
 
 
 class ClassroomViewSetTestCase(BaseTestCase):
@@ -42,7 +82,28 @@ class ClassroomViewSetTestCase(BaseTestCase):
             'capacity': 30,
         })
         assert r.status_code == 201
-        assert Classroom.objects.filter(number='999').exists()
+        classroom = Classroom.objects.get(number='999')
+        assert classroom.user == self.user
+
+    def test_list_load_fields(self):
+        classroom = baker.make('schedule.Classroom', number='101')
+        year = baker.make('schedule.StudyYear', year=5, max_weekly_hours=32, max_daily_hours=7)
+        group = baker.make('schedule.StudyGroup', study_year=year, letter='А')
+        subject = baker.make('schedule.Subject', title='Математика')
+        teacher = baker.make(User)
+        workload = baker.make('schedule.Workload', study_group=group, teacher=teacher, subject=subject)
+        bell = baker.make('schedule.BellSchedule', lesson_number=1, start_time='08:00', end_time='08:45')
+        baker.make('schedule.Lesson', workload=workload, classroom=classroom, bell_schedule=bell, week_day=1)
+        baker.make('schedule.Lesson', workload=workload, classroom=classroom, bell_schedule=bell, week_day=2)
+
+        r = self.client.get('/api/classrooms/')
+        item = r.json()['results'][0]
+        assert item['weekly_lessons'] == 2
+        assert item['teachers_count'] == 1
+        assert item['groups_count'] == 1
+        assert item['subjects_count'] == 1
+        assert item['utilization_percent'] == 33.3
+        assert item['daily_load'] == {'1': 1, '2': 1, '3': 0, '4': 0, '5': 0, '6': 0}
 
     def test_update_classroom(self):
         classroom = baker.make('schedule.Classroom', number=seq('room-'), capacity=20)
@@ -80,7 +141,29 @@ class SubjectViewSetTestCase(BaseTestCase):
             'type': 'classroom',
         })
         assert r.status_code == 201
-        assert Subject.objects.filter(title='Физика').exists()
+        subject = Subject.objects.get(title='Физика')
+        assert subject.user == self.user
+
+    def test_list_computed_fields(self):
+        subject = baker.make('schedule.Subject', title='Химия')
+        classroom1 = baker.make('schedule.Classroom', number='chem-room-1')
+        classroom2 = baker.make('schedule.Classroom', number='chem-room-2')
+        subject.classrooms.set([classroom1, classroom2])
+        year1 = baker.make('schedule.StudyYear', year=8, max_weekly_hours=32, max_daily_hours=7)
+        year2 = baker.make('schedule.StudyYear', year=9, max_weekly_hours=32, max_daily_hours=7)
+        group = baker.make('schedule.StudyGroup', study_year=year1, letter='А')
+        teacher = baker.make(User)
+        baker.make('schedule.Workload', study_group=group, teacher=teacher, subject=subject, hours_count=10)
+        baker.make('schedule.Difficulty', study_year=year1, subject=subject, points=8)
+        baker.make('schedule.Difficulty', study_year=year2, subject=subject, points=5)
+        extra = baker.make('schedule.Subject', title='Кружок', type='extracurricular')
+
+        r = self.client.get('/api/subjects/')
+        items = {item['id']: item for item in r.json()['results']}
+        assert items[subject.id]['total_hours'] == 10
+        assert items[subject.id]['avg_difficulty'] == 6.5
+        assert items[subject.id]['classrooms_count'] == 2
+        assert items[extra.id]['avg_difficulty'] is None
 
     def test_update_subject(self):
         subject = baker.make('schedule.Subject', title=seq('subject-'))
@@ -120,7 +203,31 @@ class StudyYearViewSetTestCase(BaseTestCase):
             'max_daily_hours': 6,
         })
         assert r.status_code == 201
-        assert StudyYear.objects.filter(year=5).exists()
+        year = StudyYear.objects.get(year=5)
+        assert year.user == self.user
+
+    def test_list_computed_fields(self):
+        year = baker.make('schedule.StudyYear', year=6, max_weekly_hours=32, max_daily_hours=7)
+        baker.make('schedule.StudyGroup', study_year=year, letter='А', students_count=20)
+        baker.make('schedule.StudyGroup', study_year=year, letter='Б', students_count=30)
+        subject1 = baker.make('schedule.Subject', title='year-subject-1')
+        subject2 = baker.make('schedule.Subject', title='year-subject-2')
+        baker.make('schedule.Difficulty', study_year=year, subject=subject1, points=8)
+        baker.make('schedule.Difficulty', study_year=year, subject=subject2, points=9)
+
+        r = self.client.get('/api/study-years/')
+        item = r.json()['results'][0]
+        assert item['groups_count'] == 2
+        assert item['avg_students'] == 25
+        assert item['avg_difficulty'] == 8.5
+
+    def test_delete_study_year_with_groups_returns_error(self):
+        year = baker.make('schedule.StudyYear', year=7, max_weekly_hours=32, max_daily_hours=7)
+        baker.make('schedule.StudyGroup', study_year=year, letter='А')
+        r = self.client.delete(f'/api/study-years/{year.id}/')
+        assert r.status_code == 400
+        assert 'Нельзя удалить' in str(r.json())
+        assert StudyYear.objects.filter(id=year.id).exists()
 
     def test_update_study_year(self):
         year = baker.make('schedule.StudyYear', year=seq(1), max_weekly_hours=32, max_daily_hours=7)
@@ -150,6 +257,8 @@ class BellScheduleViewSetTestCase(BaseTestCase):
         data = r.json()
         assert len(data['results']) == 1
         assert data['results'][0]['lesson_number'] == bell.lesson_number
+        assert data['results'][0]['duration_minutes'] == 45
+        assert data['results'][0]['lessons_count'] == 0
 
     def test_create_bell_schedule(self):
         r = self.client.post('/api/bell-schedules/', {
@@ -158,7 +267,28 @@ class BellScheduleViewSetTestCase(BaseTestCase):
             'end_time': '09:45:00',
         })
         assert r.status_code == 201
-        assert BellSchedule.objects.filter(lesson_number=2).exists()
+        bell = BellSchedule.objects.get(lesson_number=2)
+        assert bell.user == self.user
+
+    def test_stats(self):
+        bell = baker.make('schedule.BellSchedule', lesson_number=1, start_time='08:00', end_time='08:45')
+        baker.make('schedule.BellSchedule', lesson_number=2, start_time='08:00', end_time='08:45')
+        year = baker.make('schedule.StudyYear', year=seq(1), max_weekly_hours=32, max_daily_hours=7)
+        group = baker.make('schedule.StudyGroup', study_year=year, letter='А')
+        subject = baker.make('schedule.Subject', title=seq('bell-subject-'))
+        teacher = baker.make(User)
+        workload = baker.make('schedule.Workload', study_group=group, teacher=teacher, subject=subject)
+        classroom = baker.make('schedule.Classroom', number=seq('bell-room-'))
+        baker.make('schedule.Lesson', workload=workload, classroom=classroom, bell_schedule=bell, week_day=1)
+        baker.make('schedule.Lesson', workload=workload, classroom=classroom, bell_schedule=bell, week_day=2)
+
+        r = self.client.get('/api/bell-schedules/stats/')
+        assert r.status_code == 200
+        data = r.json()
+        assert data['count'] == 2
+        assert data['avg_duration'] == 45.0
+        assert data['total_lessons'] == 2
+        assert data['avg_lessons_per_slot'] == 2.0
 
     def test_update_bell_schedule(self):
         bell = baker.make('schedule.BellSchedule', lesson_number=seq(1), start_time='08:00', end_time='08:45')
@@ -218,7 +348,25 @@ class UserSubjectViewSetTestCase(BaseTestCase):
             'subject': subject.id,
         })
         assert r.status_code == 201
-        assert UserSubject.objects.count() == 1
+        item = UserSubject.objects.get()
+        assert item.creator == self.user
+
+    def test_stats(self):
+        subject1 = baker.make('schedule.Subject', title='stats-subject-1')
+        subject2 = baker.make('schedule.Subject', title='stats-subject-2')
+        user1 = baker.make(User)
+        user2 = baker.make(User)
+        baker.make('schedule.UserSubject', user=user1, subject=subject1)
+        baker.make('schedule.UserSubject', user=user1, subject=subject2)
+        baker.make('schedule.UserSubject', user=user2, subject=subject1)
+
+        r = self.client.get('/api/user-subjects/stats/')
+        assert r.status_code == 200
+        data = r.json()
+        assert data['count'] == 3
+        assert data['teachers_count'] == 2
+        assert data['subjects_count'] == 2
+        assert data['avg_subjects'] == 1.5
 
     def test_update_user_subject(self):
         user1 = baker.make(User)
@@ -270,7 +418,8 @@ class DifficultyViewSetTestCase(BaseTestCase):
             'points': 10,
         })
         assert r.status_code == 201
-        assert Difficulty.objects.count() == 1
+        difficulty = Difficulty.objects.get()
+        assert difficulty.user == self.user
 
     def test_update_difficulty(self):
         year = baker.make('schedule.StudyYear', year=seq(1), max_weekly_hours=32, max_daily_hours=7)
@@ -321,7 +470,20 @@ class StudyGroupViewSetTestCase(BaseTestCase):
             'study_year': self.year.id,
         })
         assert r.status_code == 201
-        assert StudyGroup.objects.filter(name='7Б').exists()
+        group = StudyGroup.objects.get(name='7Б')
+        assert group.user == self.user
+
+    def test_list_computed_fields(self):
+        group = baker.make('schedule.StudyGroup', study_year=self.year, letter='А')
+        subject = baker.make('schedule.Subject', title=seq('group-subject-'))
+        teacher = baker.make(User)
+        baker.make('schedule.Workload', study_group=group, teacher=teacher, subject=subject, hours_count=5)
+
+        r = self.client.get('/api/study-groups/')
+        item = r.json()['results'][0]
+        assert item['total_hours'] == 5
+        assert item['max_weekly_hours'] == 32
+        assert item['load_percent'] == 15.6
 
     def test_create_study_group_without_letter(self):
         r = self.client.post('/api/study-groups/', {
@@ -381,7 +543,53 @@ class WorkloadViewSetTestCase(BaseTestCase):
             'subject': self.subject.id,
         })
         assert r.status_code == 201
-        assert Workload.objects.count() == 1
+        workload = Workload.objects.get()
+        assert workload.user == self.user
+
+    def test_list_progress_fields_and_filters(self):
+        workload = baker.make(
+            'schedule.Workload', study_group=self.group, teacher=self.teacher,
+            subject=self.subject, hours_count=5,
+        )
+        other_subject = baker.make('schedule.Subject', title=seq('wl-other-subject-'))
+        other_teacher = baker.make(User)
+        other_workload = baker.make(
+            'schedule.Workload', study_group=self.group, teacher=other_teacher,
+            subject=other_subject, hours_count=8,
+        )
+        classroom = baker.make('schedule.Classroom', number='201')
+        bell = baker.make('schedule.BellSchedule', lesson_number=1, start_time='08:00', end_time='08:45')
+        baker.make('schedule.Lesson', workload=workload, classroom=classroom, bell_schedule=bell, week_day=1)
+        baker.make('schedule.Lesson', workload=workload, classroom=classroom, bell_schedule=bell, week_day=2)
+
+        r = self.client.get('/api/workloads/')
+        items = {item['id']: item for item in r.json()['results']}
+        assert items[workload.id]['distributed_lessons'] == 2
+        assert items[workload.id]['unassigned_hours'] == 3
+        assert items[workload.id]['progress_percent'] == 40.0
+
+        r = self.client.get('/api/workloads/', {'subject': other_subject.id})
+        data = r.json()
+        assert data['count'] == 1
+        assert data['results'][0]['id'] == other_workload.id
+
+    def test_stats(self):
+        workload = baker.make(
+            'schedule.Workload', study_group=self.group, teacher=self.teacher,
+            subject=self.subject, hours_count=5,
+        )
+        classroom = baker.make('schedule.Classroom', number='202')
+        bell = baker.make('schedule.BellSchedule', lesson_number=1, start_time='08:00', end_time='08:45')
+        baker.make('schedule.Lesson', workload=workload, classroom=classroom, bell_schedule=bell, week_day=1)
+        baker.make('schedule.Lesson', workload=workload, classroom=classroom, bell_schedule=bell, week_day=2)
+
+        r = self.client.get('/api/workloads/stats/')
+        assert r.status_code == 200
+        data = r.json()
+        assert data['count'] == 1
+        assert data['planned'] == 5
+        assert data['distributed'] == 2
+        assert data['unassigned'] == 3
 
     def test_update_workload(self):
         w = baker.make('schedule.Workload', study_group=self.group, teacher=self.teacher, subject=self.subject, hours_count=5)
@@ -438,8 +646,8 @@ class LessonViewSetTestCase(BaseTestCase):
             'bell_schedule': self.bell.id,
         })
         assert r.status_code == 201
-        assert Lesson.objects.count() == 1
-        lesson = Lesson.objects.first()
+        lesson = Lesson.objects.get()
+        assert lesson.user == self.user
         assert lesson.week_day == 2
 
     def test_update_lesson(self):
@@ -465,3 +673,147 @@ class LessonViewSetTestCase(BaseTestCase):
         data = r.json()
         assert data['count'] == 4
         assert id_to_delete not in [i['id'] for i in data['results']]
+
+    def test_stats_conflicts(self):
+        classroom2 = baker.make('schedule.Classroom', number='lesson-room-2')
+        baker.make(
+            'schedule.Lesson', workload=self.workload, classroom=self.classroom,
+            bell_schedule=self.bell, week_day=1,
+        )
+        baker.make(
+            'schedule.Lesson', workload=self.workload, classroom=classroom2,
+            bell_schedule=self.bell, week_day=1,
+        )
+
+        r = self.client.get('/api/lessons/stats/')
+        assert r.status_code == 200
+        data = r.json()
+        assert data['count'] == 2
+        assert data['teacher_conflicts'] == 1
+        assert data['group_conflicts'] == 1
+
+
+class AccessControlTestCase(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.methodist = self.create_user_with_role(Profile.Role.METHODIST, 'methodist')
+        self.teacher = self.create_user_with_role(Profile.Role.TEACHER, 'teacher')
+        self.other_teacher = self.create_user_with_role(Profile.Role.TEACHER, 'other-teacher')
+        self.undefined_user = self.create_user_with_role(Profile.Role.UNDEFINED, 'undefined-user')
+
+    def test_read_permissions_and_author_filter(self):
+        classroom = baker.make('schedule.Classroom', number='101', user=self.teacher)
+        classroom2 = baker.make('schedule.Classroom', number='102', user=self.other_teacher)
+        year = baker.make('schedule.StudyYear', year=5, max_weekly_hours=32, max_daily_hours=7)
+        group = baker.make('schedule.StudyGroup', study_year=year, letter='А')
+        subject = baker.make('schedule.Subject', title='Физика')
+        workload = baker.make(
+            'schedule.Workload', user=self.teacher, teacher=self.teacher,
+            study_group=group, subject=subject, hours_count=5,
+        )
+        other_workload = baker.make(
+            'schedule.Workload', user=self.other_teacher, teacher=self.other_teacher,
+            study_group=group, subject=subject, hours_count=3,
+        )
+        bell = baker.make('schedule.BellSchedule', lesson_number=1, start_time='08:00', end_time='08:45')
+        lesson = baker.make(
+            'schedule.Lesson', user=self.teacher, workload=workload,
+            classroom=classroom, bell_schedule=bell, week_day=1,
+        )
+        baker.make(
+            'schedule.Lesson', user=self.other_teacher, workload=other_workload,
+            classroom=classroom2, bell_schedule=bell, week_day=1,
+        )
+        user_subject = baker.make(
+            'schedule.UserSubject', creator=self.teacher, user=self.teacher, subject=subject,
+        )
+        baker.make(
+            'schedule.UserSubject', creator=self.other_teacher, user=self.other_teacher, subject=subject,
+        )
+
+        self.client.force_authenticate(user=self.undefined_user)
+        assert self.client.get('/api/classrooms/').status_code == 403
+        assert self.client.get('/api/workloads/').status_code == 403
+
+        self.client.force_authenticate(user=None)
+        assert self.client.get('/api/classrooms/').status_code in (401, 403)
+
+        self.client.force_authenticate(user=self.teacher)
+        r = self.client.get('/api/classrooms/')
+        assert r.status_code == 200
+        assert r.json()['count'] == 2
+
+        r = self.client.get('/api/workloads/')
+        assert r.json()['count'] == 1
+        assert r.json()['results'][0]['id'] == workload.id
+
+        r = self.client.get('/api/workloads/', {'user': self.other_teacher.id})
+        assert r.json()['count'] == 1
+        assert r.json()['results'][0]['id'] == workload.id
+
+        r = self.client.get('/api/lessons/')
+        assert r.json()['count'] == 1
+        assert r.json()['results'][0]['id'] == lesson.id
+
+        r = self.client.get('/api/user-subjects/')
+        assert r.json()['count'] == 2
+
+        self.client.force_authenticate(user=self.methodist)
+        r = self.client.get('/api/workloads/')
+        assert r.json()['count'] == 2
+
+        r = self.client.get('/api/workloads/', {'user': self.teacher.id})
+        assert r.json()['count'] == 1
+        assert r.json()['results'][0]['id'] == workload.id
+
+        r = self.client.get('/api/classrooms/', {'user': self.teacher.id})
+        assert r.json()['count'] == 1
+        assert r.json()['results'][0]['id'] == classroom.id
+
+        r = self.client.get('/api/user-subjects/', {'user': self.teacher.id})
+        assert r.json()['count'] == 1
+        assert r.json()['results'][0]['id'] == user_subject.id
+
+        r = self.client.get('/api/lessons/', {'teacher': self.other_teacher.id})
+        assert r.json()['count'] == 1
+
+    def test_write_permissions_and_totp(self):
+        self.client.force_authenticate(user=self.methodist)
+        r = self.client.post('/api/classrooms/', {'number': '301', 'capacity': 25})
+        assert r.status_code == 403
+
+        self.activate_totp()
+        r = self.client.post('/api/classrooms/', {'number': '301', 'capacity': 25})
+        assert r.status_code == 201
+        classroom = Classroom.objects.get(number='301')
+        assert classroom.user == self.methodist
+
+        self.client.force_authenticate(user=self.teacher)
+        self.activate_totp()
+        r = self.client.post('/api/classrooms/', {'number': '302', 'capacity': 25})
+        assert r.status_code == 403
+
+    def test_export_permissions(self):
+        self.client.force_authenticate(user=self.teacher)
+        assert self.client.get('/api/workloads/export/').status_code == 403
+        assert self.client.get('/api/lessons/export/').status_code == 403
+
+        self.client.force_authenticate(user=self.methodist)
+        r = self.client.get('/api/workloads/export/')
+        assert r.status_code == 200
+        assert 'spreadsheetml' in r['Content-Type']
+        r = self.client.get('/api/lessons/export/')
+        assert r.status_code == 200
+        assert 'spreadsheetml' in r['Content-Type']
+
+    def test_stats_endpoints(self):
+        self.client.force_authenticate(user=self.user)
+        routes = [
+            'profile', 'classrooms', 'subjects', 'subject-pictures',
+            'study-years', 'bell-schedules', 'user-subjects',
+            'difficulties', 'study-groups', 'workloads', 'lessons',
+        ]
+        for route in routes:
+            r = self.client.get(f'/api/{route}/stats/')
+            assert r.status_code == 200, route
+            assert isinstance(r.json(), dict), route
