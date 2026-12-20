@@ -4,7 +4,6 @@ defineProps({
   title: { type: String, required: true },
   loading: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
-  size: { type: String, default: '' },
 });
 
 defineEmits(['save']);
@@ -12,7 +11,7 @@ defineEmits(['save']);
 
 <template>
   <div class="modal fade" :id="id" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered" :class="size">
+    <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content border-0 shadow">
         <div class="modal-header bg-light">
           <h5 class="modal-title">{{ title }}</h5>

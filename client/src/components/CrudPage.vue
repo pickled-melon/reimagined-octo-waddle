@@ -26,30 +26,23 @@ const canManage = computed(() =>
   storeIsSuperuser.value || userRole.value === 1
 );
 
-function userLabel(u) {
-  const last = (u.last_name || '').trim();
-  const first = (u.first_name || '').trim();
-  const patr = (u.profile__patronymic_name || '').trim();
-  if (!last && !first) return u.username;
-  const initials = [first ? first[0] + '.' : '', patr ? patr[0] + '.' : '']
-    .filter(Boolean).join('');
-  return [last, initials].filter(Boolean).join(' ');
-}
-
-const displayStats = computed(() => {
+const formattedStats = computed(() => {
   if (!props.stats || !props.statsConfig) return [];
-  return props.statsConfig.filter(item =>
-    props.stats[item.key] !== null && props.stats[item.key] !== undefined
-  );
+  return props.statsConfig
+    .filter(item =>
+      props.stats[item.key] !== null && props.stats[item.key] !== undefined
+    )
+    .map(item => {
+      const value = props.stats[item.key];
+      let displayValue = value;
+      if (item.format === 'float') displayValue = Number(value).toFixed(1);
+      else if (item.format === 'int') displayValue = parseInt(value, 10);
+      else if (typeof value === 'number' && !Number.isInteger(value)) {
+        displayValue = value.toFixed(1);
+      }
+      return { ...item, displayValue };
+    });
 });
-
-function formatStat(value, format) {
-  if (value === null || value === undefined) return '—';
-  if (format === 'float') return Number(value).toFixed(1);
-  if (format === 'int') return parseInt(value, 10);
-  if (typeof value === 'number' && !Number.isInteger(value)) return value.toFixed(1);
-  return value;
-}
 </script>
 
 <template>
@@ -59,9 +52,9 @@ function formatStat(value, format) {
         <div class="d-flex align-items-center gap-3 flex-wrap">
           <h1 class="h3 mb-0"><i :class="['bi', icon, 'me-2']"></i>{{ title }}</h1>
 
-          <div v-if="stats && displayStats.length" class="d-flex gap-3 text-muted small border-start ps-3 flex-wrap">
-            <span v-for="item in displayStats" :key="item.key">
-              {{ item.label }}: <strong>{{ formatStat(stats[item.key], item.format) }}{{ item.suffix ? ' ' + item.suffix : '' }}</strong>
+          <div v-if="stats && formattedStats.length" class="d-flex gap-3 text-muted small border-start ps-3 flex-wrap">
+            <span v-for="item in formattedStats" :key="item.key">
+              {{ item.label }}: <strong>{{ item.displayValue }}{{ item.suffix ? ' ' + item.suffix : '' }}</strong>
             </span>
           </div>
         </div>
@@ -76,7 +69,7 @@ function formatStat(value, format) {
               style="width: 200px;"
             >
               <option value="">Все пользователи</option>
-              <option v-for="u in users" :key="u.id" :value="u.id">{{ userLabel(u) }}</option>
+              <option v-for="u in users" :key="u.id" :value="u.id">{{ u.display_name }}</option>
             </select>
           </div>
           <slot name="header-actions"></slot>

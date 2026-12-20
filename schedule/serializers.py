@@ -216,24 +216,16 @@ class DifficultySerializer(serializers.ModelSerializer):
     study_year_display = serializers.CharField(source='study_year.year', read_only=True)
     subject_display = serializers.CharField(source='subject.title', read_only=True)
     user_display = serializers.SerializerMethodField()
-    category = serializers.SerializerMethodField()
 
     class Meta:
         model = Difficulty
         fields = [
-            'id', 'study_year', 'subject', 'points', 'category',
+            'id', 'study_year', 'subject', 'points',
             'study_year_display', 'subject_display', 'user', 'user_display',
         ]
 
     def get_user_display(self, obj):
         return user_full_name(obj.user)
-
-    def get_category(self, obj):
-        if obj.points >= 8:
-            return 'Высокая'
-        if obj.points >= 5:
-            return 'Средняя'
-        return 'Низкая'
 
 
 class StudyGroupSerializer(serializers.ModelSerializer):

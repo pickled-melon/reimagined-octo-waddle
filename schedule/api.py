@@ -118,11 +118,21 @@ class ProfileViewSet(
         permission_classes=[IsAuthenticated, CanModify],
     )
     def get_all(self, request, *args, **kwargs):
-        users = User.objects.all().values(
-            'id', 'username', 'first_name', 'last_name',
-            'profile__patronymic_name'
-        ).order_by('last_name', 'first_name', 'profile__patronymic_name', 'id')
-        return Response(users)
+        users = User.objects.select_related('profile').order_by(
+            'last_name', 'first_name', 'profile__patronymic_name', 'id'
+        )
+        data = []
+        for user in users:
+            profile = getattr(user, 'profile', None)
+            data.append({
+                'id': user.id,
+                'username': user.username,
+                'first_name': user.first_name,
+                'last_name': user.last_name,
+                'profile__patronymic_name': profile.patronymic_name if profile else '',
+                'display_name': user_short_name(user),
+            })
+        return Response(data)
 
     @action(detail=False, url_path="refresh-totp", methods=['POST'], permission_classes=[IsAuthenticated])
     def refresh_totp(self, request, *args, **kwargs):
@@ -149,12 +159,6 @@ class ProfileViewSet(
             return Response({'status': 'ok'})
         request.session["totp_activated"] = False
         return Response({'status': 'restricted'})
-
-    @action(detail=False, url_path="logout-totp", methods=['POST'], permission_classes=[IsAuthenticated])
-    def logout_totp(self, request, *args, **kwargs):
-        request.session.pop('totp_activated', None)
-        request.session.pop('totp_timeout', None)
-        return Response({'status': 'ok'})
 
 
 class ClassroomViewSet(

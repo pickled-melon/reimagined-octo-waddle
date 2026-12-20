@@ -66,6 +66,21 @@ class ProfileViewSetTestCase(BaseTestCase):
         assert data['user_display'] == 'Петров Иван Сергеевич'
         assert data['role_display'] == 'Методист'
 
+    def test_all_users_returns_display_name(self):
+        user = User.objects.create(
+            username='filter-user',
+            first_name='Иван',
+            last_name='Петров',
+        )
+        user.profile.patronymic_name = 'Сергеевич'
+        user.profile.save()
+
+        r = self.client.get('/api/profile/all/')
+        assert r.status_code == 200
+        items = {item['id']: item for item in r.json()}
+        assert items[user.id]['display_name'] == 'Петров И.С.'
+        assert items[self.user.id]['display_name'] == 'testadmin'
+
 
 class ClassroomViewSetTestCase(BaseTestCase):
     def test_get_list(self):

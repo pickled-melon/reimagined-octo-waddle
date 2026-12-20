@@ -1,12 +1,10 @@
-import { ref, watch, provide, computed } from 'vue';
+import { ref, watch, computed } from 'vue';
 import axios from 'axios';
 import { useRouter } from 'vue-router';
 import useProfileStore from '@/stores/profileStore';
 import { storeToRefs } from 'pinia';
 import notyf from '@/notify';
 import { getErrorDetail } from '@/api';
-
-export const crudLoadingKey = Symbol('crudLoading');
 
 export function useCrud(apiUrl) {
   const router = useRouter();
@@ -20,9 +18,7 @@ export function useCrud(apiUrl) {
   const totalCount = ref(0);
   const currentPage = ref(1);
   const pageSize = 20;
-  const loading = ref(false);
   const stats = ref(null);
-  provide(crudLoadingKey, loading);
 
   const users = ref([]);
   const selectedUserId = ref('');
@@ -45,7 +41,6 @@ export function useCrud(apiUrl) {
   }
 
   async function fetchData(page = 1) {
-    loading.value = true;
     try {
       let url = `${apiUrl}?page=${page}`;
       if (canManage.value && selectedUserId.value) {
@@ -65,8 +60,6 @@ export function useCrud(apiUrl) {
       const detail = await getErrorDetail(error, 'Ошибка загрузки данных');
       if (detail !== 'Требуется подтверждение через 2FA') notyf.error(detail);
       return [];
-    } finally {
-      loading.value = false;
     }
   }
 
@@ -119,7 +112,6 @@ export function useCrud(apiUrl) {
     totalCount,
     currentPage,
     pageSize,
-    loading,
     stats,
     users,
     selectedUserId,

@@ -7,7 +7,6 @@ const profileStore = useProfileStore();
 const {
   isAuthenticated,
   userName,
-  isSuperuser,
   userRole,
   hasOtpSetup,
   otpActive,
