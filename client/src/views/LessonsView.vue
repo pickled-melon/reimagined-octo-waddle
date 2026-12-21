@@ -54,8 +54,6 @@ function setColumnFilter(key, value) {
 
 const lessonStatsConfig = [
   { key: 'count', label: 'Всего уроков' },
-  { key: 'teacher_conflicts', label: 'Конфликты учителей' },
-  { key: 'group_conflicts', label: 'Конфликты классов' },
 ];
 
 const workloads = ref([]);

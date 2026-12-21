@@ -698,19 +698,7 @@ class LessonViewSet(
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
         qs = self.get_queryset()
-        total = qs.count()
-        teacher_conflicts = qs.order_by().values(
-            'week_day', 'bell_schedule', 'workload__teacher'
-        ).annotate(c=Count('id')).filter(c__gt=1).count()
-        group_conflicts = qs.order_by().values(
-            'week_day', 'bell_schedule', 'workload__study_group'
-        ).annotate(c=Count('id')).filter(c__gt=1).count()
-        stats = {
-            'count': total,
-            'teacher_conflicts': teacher_conflicts,
-            'group_conflicts': group_conflicts,
-        }
-        return Response(stats)
+        return Response({'count': qs.count()})
 
     @action(
         detail=False,

@@ -6,12 +6,6 @@ defineProps({
 });
 
 const emit = defineEmits(['edit', 'remove', 'show-picture']);
-
-function utilizationWidth(percent) {
-  const num = Number(percent);
-  if (isNaN(num)) return '0%';
-  return Math.min(num, 100) + '%';
-}
 </script>
 
 <template>
@@ -43,7 +37,7 @@ function utilizationWidth(percent) {
         <strong>{{ item.utilization_percent }}%</strong>
       </div>
       <div class="progress mb-2" style="height: 4px;">
-        <div class="progress-bar bg-primary" :style="{ width: utilizationWidth(item.utilization_percent) }"></div>
+        <div class="progress-bar bg-primary" :style="{ width: item.utilization_percent + '%', maxWidth: '100%' }"></div>
       </div>
 
       <div class="d-flex justify-content-between small text-muted mb-1">

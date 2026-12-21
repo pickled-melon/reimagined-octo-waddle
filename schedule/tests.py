@@ -727,7 +727,7 @@ class LessonViewSetTestCase(BaseTestCase):
         assert data['count'] == 4
         assert id_to_delete not in [i['id'] for i in data['results']]
 
-    def test_stats_conflicts(self):
+    def test_stats_returns_count(self):
         classroom2 = baker.make('schedule.Classroom', number='lesson-room-2')
         baker.make(
             'schedule.Lesson', workload=self.workload, classroom=self.classroom,
@@ -740,10 +740,7 @@ class LessonViewSetTestCase(BaseTestCase):
 
         r = self.client.get('/api/lessons/stats/')
         assert r.status_code == 200
-        data = r.json()
-        assert data['count'] == 2
-        assert data['teacher_conflicts'] == 1
-        assert data['group_conflicts'] == 1
+        assert r.json() == {'count': 2}
 
 
 class AccessControlTestCase(BaseTestCase):
