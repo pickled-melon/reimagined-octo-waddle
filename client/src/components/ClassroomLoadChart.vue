@@ -11,33 +11,26 @@ const props = defineProps({
 
 const WEEK_LABELS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 
-const values = computed(() =>
-  WEEK_LABELS.map((_, i) => Number(props.dailyLoad?.[String(i + 1)] ?? 0) || 0)
-);
+const chart = computed(() => {
+  const values = WEEK_LABELS.map((_, i) => Number(props.dailyLoad?.[i + 1] ?? 0) || 0);
 
-const maxValue = computed(() => Math.max(1, ...values.value));
+  return {
+    ariaLabel: 'Нагрузка по дням: ' + values.map((v, i) => `${WEEK_LABELS[i]} ${v}`).join(', '),
+    data: {
+      labels: WEEK_LABELS,
+      datasets: [{
+        data: values,
+        backgroundColor: '#0d6efd',
+        minBarLength: 3
+      }]
+    }
+  };
+});
 
-const ariaLabel = computed(() =>
-  'Нагрузка по дням: ' + values.value.map((v, i) => `${WEEK_LABELS[i]} ${v}`).join(', ')
-);
-
-const data = computed(() => ({
-  labels: WEEK_LABELS,
-  datasets: [{
-    data: values.value,
-    backgroundColor: '#0d6efd',
-    borderRadius: 2,
-    minBarLength: 3,
-    barPercentage: 0.8,
-    categoryPercentage: 0.9
-  }]
-}));
-
-const options = computed(() => ({
+const options = {
   responsive: true,
   maintainAspectRatio: false,
   animation: false,
-  layout: { padding: 0 },
   plugins: {
     legend: { display: false }
   },
@@ -45,16 +38,16 @@ const options = computed(() => ({
     x: {
       grid: { display: false },
       border: { display: false },
-      ticks: { color: '#6c757d', font: { size: 9 }, padding: 0 }
+      ticks: { color: '#6c757d', font: { size: 9 } }
     },
-    y: { display: false, beginAtZero: true, max: maxValue.value }
+    y: { display: false, beginAtZero: true }
   }
-}));
+};
 </script>
 
 <template>
-  <div class="load-chart" role="img" :aria-label="ariaLabel">
-    <Bar :data="data" :options="options" />
+  <div class="load-chart" role="img" :aria-label="chart.ariaLabel">
+    <Bar :data="chart.data" :options="options" />
   </div>
 </template>
 

@@ -26,20 +26,20 @@ axios.interceptors.request.use(config => {
 axios.interceptors.response.use(
   response => response,
   async error => {
-    if (error.response?.status === 403) {
-      const detail = await getErrorDetail(error, '')
-      if (detail === 'Требуется подтверждение через 2FA') {
-        const profileStore = useProfileStore()
-        profileStore.markOtpInactive()
-        notyf.error(
-          profileStore.hasOtpSetup
-            ? 'Введите код 2FA'
-            : 'Настройте 2FA для выполнения операций'
-        )
-        if (router.currentRoute.value.path !== '/totp') {
-          router.push('/totp')
-        }
+    const detail = await getErrorDetail(error, 'Произошла ошибка')
+    if (error.response?.status === 403 && detail === 'Требуется подтверждение через 2FA') {
+      const profileStore = useProfileStore()
+      profileStore.markOtpInactive()
+      notyf.error(
+        profileStore.hasOtpSetup
+          ? 'Введите код 2FA'
+          : 'Настройте 2FA для выполнения операций'
+      )
+      if (router.currentRoute.value.path !== '/totp') {
+        router.push('/totp')
       }
+    } else if (!error.config?.skipErrorToast) {
+      notyf.error(detail)
     }
     return Promise.reject(error)
   }

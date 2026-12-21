@@ -16,18 +16,19 @@ function onFilesChange() {
   pendingUrls.value = Array.from(pictureInput.value.files, file => URL.createObjectURL(file));
 }
 
-async function onUpload() {
-  const files = pictureInput.value.files;
-  for (const file of files) {
-    const formData = new FormData();
-    formData.append('image', file);
-    formData.set('subject', props.subject.id);
-    await axios.post('/api/subject-pictures/', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
-    });
-  }
-  pictureInput.value.value = '';
+function resetInput() {
   pendingUrls.value = [];
+  if (pictureInput.value) pictureInput.value.value = '';
+}
+
+async function onUpload() {
+  for (const file of pictureInput.value.files) {
+    const formData = new FormData();
+    formData.set('image', file);
+    formData.set('subject', props.subject.id);
+    await axios.post('/api/subject-pictures/', formData);
+  }
+  resetInput();
   emit('refresh');
 }
 
@@ -37,10 +38,7 @@ async function onRemovePicture(picture) {
   emit('refresh');
 }
 
-watch(() => props.subject, () => {
-  pendingUrls.value = [];
-  if (pictureInput.value) pictureInput.value.value = '';
-});
+watch(() => props.subject, resetInput);
 </script>
 
 <template>
@@ -70,7 +68,7 @@ watch(() => props.subject, () => {
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
-          <button type="button" class="btn btn-primary" @click="onUpload" :disabled="pendingUrls.length === 0">
+          <button type="button" class="btn btn-primary" @click="onUpload" :disabled="!pendingUrls.length">
             <i class="bi bi-upload me-1"></i>Загрузить
           </button>
         </div>

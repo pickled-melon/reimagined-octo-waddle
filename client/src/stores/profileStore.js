@@ -14,7 +14,7 @@ const useProfileStore = defineStore('profileStore', () => {
 
     async function fetchMe() {
         try {
-            const r = await axios.get("/api/profile/me/");
+            const r = await axios.get("/api/profile/me/", { skipErrorToast: true });
             isAuthenticated.value = r.data.is_authenticated;
             userName.value = r.data.is_authenticated ? r.data.username : null;
             isSuperuser.value = r.data.is_superuser || false;
@@ -31,7 +31,7 @@ const useProfileStore = defineStore('profileStore', () => {
         await axios.post('/api/profile/login/', {
             username: username,
             password: password,
-        })
+        }, { skipErrorToast: true })
         await fetchMe();
     }
 
@@ -56,7 +56,6 @@ const useProfileStore = defineStore('profileStore', () => {
             return false;
         } catch (error) {
             otpActive.value = false;
-            notyf.error('Ошибка проверки 2FA');
             return false;
         }
     }

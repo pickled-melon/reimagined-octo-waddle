@@ -14,7 +14,18 @@ export async function getErrorDetail(error, fallback) {
       data = {};
     }
   }
-  return data?.detail
-    || data?.non_field_errors?.[0]
-    || fallback;
+  if (typeof data === 'string') {
+    return data || fallback;
+  }
+  const detail = data?.detail
+    || data?.error
+    || data?.non_field_errors?.[0];
+  if (detail) return detail;
+  if (data && typeof data === 'object') {
+    for (const value of Object.values(data)) {
+      if (Array.isArray(value) && value.length) return String(value[0]);
+      if (typeof value === 'string' && value) return value;
+    }
+  }
+  return fallback;
 }

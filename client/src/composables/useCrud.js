@@ -2,8 +2,6 @@ import { ref, watch, computed } from 'vue';
 import axios from 'axios';
 import useProfileStore from '@/stores/profileStore';
 import { storeToRefs } from 'pinia';
-import notyf from '@/notify';
-import { getErrorDetail } from '@/api';
 
 export function useCrud(apiUrl) {
   const profileStore = useProfileStore();
@@ -54,9 +52,7 @@ export function useCrud(apiUrl) {
       totalCount.value = r.data.count;
       if (currentPage.value !== page) currentPage.value = page;
       return items.value;
-    } catch (error) {
-      const detail = await getErrorDetail(error, 'Ошибка загрузки данных');
-      if (detail !== 'Требуется подтверждение через 2FA') notyf.error(detail);
+    } catch {
       return [];
     }
   }
@@ -78,9 +74,7 @@ export function useCrud(apiUrl) {
     if (!confirm(confirmMessage)) return false;
     try {
       await axios.delete(`${apiUrl}${id}/`);
-    } catch (error) {
-      const detail = await getErrorDetail(error, 'Ошибка удаления');
-      if (detail !== 'Требуется подтверждение через 2FA') notyf.error(detail);
+    } catch {
       return false;
     }
     const targetPage = items.value.length === 1 && currentPage.value > 1

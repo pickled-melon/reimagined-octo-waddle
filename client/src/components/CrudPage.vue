@@ -4,7 +4,7 @@ import { storeToRefs } from 'pinia';
 import Pagination from '@/components/Pagination.vue';
 import useProfileStore from '@/stores/profileStore';
 
-const props = defineProps({
+defineProps({
   title: { type: String, required: true },
   icon: { type: String, required: true },
   totalCount: { type: Number, required: true },
@@ -14,7 +14,7 @@ const props = defineProps({
   selectedUserId: { type: [String, Number], default: "" },
   showFilter: { type: Boolean, default: true },
   stats: { type: Object, default: null },
-  statsConfig: { type: Array, default: null }
+  statsConfig: { type: Array, default: () => [] }
 });
 
 const emit = defineEmits(['update:selectedUserId', 'update:currentPage']);
@@ -25,13 +25,6 @@ const { userRole, isSuperuser: storeIsSuperuser } = storeToRefs(profileStore);
 const canManage = computed(() =>
   storeIsSuperuser.value || userRole.value === 1
 );
-
-const visibleStats = computed(() => {
-  if (!props.stats || !props.statsConfig) return [];
-  return props.statsConfig.filter(item =>
-    props.stats[item.key] !== null && props.stats[item.key] !== undefined
-  );
-});
 </script>
 
 <template>
@@ -41,8 +34,8 @@ const visibleStats = computed(() => {
         <div class="d-flex align-items-center gap-3 flex-wrap">
           <h1 class="h3 mb-0"><i :class="['bi', icon, 'me-2']"></i>{{ title }}</h1>
 
-          <div v-if="stats && visibleStats.length" class="d-flex gap-3 text-muted small border-start ps-3 flex-wrap">
-            <span v-for="item in visibleStats" :key="item.key">
+          <div v-if="stats" class="d-flex gap-3 text-muted small border-start ps-3 flex-wrap">
+            <span v-for="item in statsConfig.filter(i => stats[i.key] != null)" :key="item.key">
               {{ item.label }}: <strong>{{ stats[item.key] }}{{ item.suffix ? ' ' + item.suffix : '' }}</strong>
             </span>
           </div>
