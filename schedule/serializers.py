@@ -214,15 +214,30 @@ class StudyGroupSerializer(serializers.ModelSerializer):
     letter = serializers.CharField(max_length=1, required=True, allow_blank=False)
     user_display = serializers.SerializerMethodField()
     total_hours = serializers.SerializerMethodField()
+    study_year_display = serializers.IntegerField(source='study_year.year', read_only=True)
     max_weekly_hours = serializers.IntegerField(source='study_year.max_weekly_hours', read_only=True)
     load_percent = serializers.SerializerMethodField()
 
     class Meta:
         model = StudyGroup
         fields = [
-            'id', 'name', 'students_count', 'letter', 'study_year', 'enrollment_year',
-            'user', 'user_display', 'total_hours', 'max_weekly_hours', 'load_percent',
+            'id', 'name', 'students_count', 'letter', 'study_year', 'study_year_display',
+            'enrollment_year', 'user', 'user_display', 'total_hours', 'max_weekly_hours',
+            'load_percent',
         ]
+
+    def validate(self, attrs):
+        study_year = attrs.get('study_year', getattr(self.instance, 'study_year', None))
+        letter = attrs.get('letter', getattr(self.instance, 'letter', None))
+        if study_year and letter:
+            qs = StudyGroup.objects.filter(study_year=study_year, letter=letter)
+            if self.instance:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError({
+                    'study_year': f'Класс {study_year.year}{letter} уже существует'
+                })
+        return attrs
 
     def get_user_display(self, obj):
         return user_full_name(obj.user)
@@ -231,7 +246,7 @@ class StudyGroupSerializer(serializers.ModelSerializer):
         return obj.workloads.aggregate(total=Sum('hours_count'))['total'] or 0
 
     def get_load_percent(self, obj):
-        hours = self.get_total_hours(obj)
+        hours = self.get_total_hours(obj)   
         max_h = obj.study_year.max_weekly_hours
         if not max_h:
             return 0

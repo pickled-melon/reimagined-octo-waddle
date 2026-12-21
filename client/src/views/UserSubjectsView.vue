@@ -25,10 +25,6 @@ const formLoading = ref(true);
 const itemToAdd = ref({});
 const itemToEdit = ref({});
 
-function teacherLabel(profile) {
-  return profile.user_display || profile.user;
-}
-
 async function onAdd() {
   await createItem({ ...itemToAdd.value });
   itemToAdd.value = {};
@@ -83,7 +79,7 @@ onBeforeMount(async () => {
             <label class="form-label">Учитель</label>
             <select class="form-select" v-model="itemToAdd.user" required :disabled="profiles.length === 0">
               <option v-if="profiles.length === 0" :value="itemToAdd.user">Загрузка...</option>
-              <option v-for="p in profiles" :key="p.id" :value="p.user">{{ teacherLabel(p) }}</option>
+              <option v-for="p in profiles" :key="p.id" :value="p.user">{{ p.user_display }}</option>
             </select>
           </div>
           <div class="col-md-5">
@@ -142,7 +138,7 @@ onBeforeMount(async () => {
         <div class="mb-3">
           <label class="form-label">Учитель</label>
           <select class="form-select" v-model="itemToEdit.user">
-            <option v-for="p in profiles" :key="p.id" :value="p.user">{{ teacherLabel(p) }}</option>
+            <option v-for="p in profiles" :key="p.id" :value="p.user">{{ p.user_display }}</option>
           </select>
         </div>
         <div class="mb-3">

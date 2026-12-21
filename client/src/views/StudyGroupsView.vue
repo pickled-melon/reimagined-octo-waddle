@@ -38,6 +38,7 @@ async function onUpdate() {
   await updateItem(itemToEdit.value.id, {
     students_count: itemToEdit.value.students_count,
     letter: itemToEdit.value.letter,
+    study_year: itemToEdit.value.study_year,
     enrollment_year: itemToEdit.value.enrollment_year || null,
   }, { method: 'patch' });
 }
@@ -115,7 +116,7 @@ onBeforeMount(async () => {
             <tr v-for="item in items" :key="item.id">
               <td class="fw-semibold">{{ item.name }}</td>
               <td>{{ item.students_count }}</td>
-              <td>{{ item.study_year }}</td>
+              <td>{{ item.study_year_display }}</td>
               <td>
                 <span v-if="item.enrollment_year">{{ item.enrollment_year }}</span>
                 <span v-else class="text-muted">—</span>
@@ -148,6 +149,12 @@ onBeforeMount(async () => {
         <div class="mb-3">
           <label class="form-label">Литера</label>
           <input class="form-control" maxlength="1" v-model="itemToEdit.letter" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Год</label>
+          <select class="form-select" v-model="itemToEdit.study_year">
+            <option v-for="y in studyYears" :key="y.id" :value="y.id">{{ y.year }}</option>
+          </select>
         </div>
         <div class="mb-3">
           <label class="form-label">Год набора</label>

@@ -140,14 +140,20 @@ class ProfileViewSet(
 
         serializer = InnerSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+
         if not request.user.profile.totp_key:
             return Response({'error': 'Сначала сгенерируйте код'}, status=400)
+        
         k = pyotp.totp.TOTP(request.user.profile.totp_key)
+
         if k.verify(serializer.validated_data['key'], valid_window=0):
             request.session["totp_activated"] = True
             request.session['totp_timeout'] = int(time.time()) + 600
+
             return Response({'status': 'ok'})
+        
         request.session["totp_activated"] = False
+        
         return Response({'status': 'restricted'})
 
 

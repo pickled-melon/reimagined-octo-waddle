@@ -501,6 +501,7 @@ class StudyGroupViewSetTestCase(BaseTestCase):
         assert data['results'][0]['name'] == '7А'
         assert data['results'][0]['students_count'] == group.students_count
         assert data['results'][0]['study_year'] == self.year.id
+        assert data['results'][0]['study_year_display'] == self.year.year
 
     def test_create_study_group(self):
         r = self.client.post('/api/study-groups/', {
@@ -545,6 +546,17 @@ class StudyGroupViewSetTestCase(BaseTestCase):
         })
         assert r.status_code == 400
 
+    def test_create_study_group_conflict(self):
+        baker.make('schedule.StudyGroup', study_year=self.year, letter='А')
+        r = self.client.post('/api/study-groups/', {
+            'students_count': 28,
+            'letter': 'А',
+            'study_year': self.year.id,
+        })
+        assert r.status_code == 400
+        assert 'уже существует' in r.json()['study_year'][0]
+        assert StudyGroup.objects.count() == 1
+
     def test_update_study_group(self):
         group = baker.make('schedule.StudyGroup', study_year=self.year, letter='А')
         r = self.client.patch(f'/api/study-groups/{group.id}/', {
@@ -553,6 +565,31 @@ class StudyGroupViewSetTestCase(BaseTestCase):
         assert r.status_code == 200
         group.refresh_from_db()
         assert group.students_count == 30
+
+    def test_update_study_group_year(self):
+        group = baker.make('schedule.StudyGroup', study_year=self.year, letter='А')
+        other_year = baker.make('schedule.StudyYear', year=8, max_weekly_hours=36, max_daily_hours=8)
+        r = self.client.patch(f'/api/study-groups/{group.id}/', {
+            'study_year': other_year.id,
+        })
+        assert r.status_code == 200
+        group.refresh_from_db()
+        assert group.study_year == other_year
+        assert group.name == '8А'
+        assert r.json()['study_year_display'] == 8
+
+    def test_update_study_group_year_conflict(self):
+        group = baker.make('schedule.StudyGroup', study_year=self.year, letter='А')
+        other_year = baker.make('schedule.StudyYear', year=8, max_weekly_hours=36, max_daily_hours=8)
+        baker.make('schedule.StudyGroup', study_year=other_year, letter='А')
+        r = self.client.patch(f'/api/study-groups/{group.id}/', {
+            'study_year': other_year.id,
+        })
+        assert r.status_code == 400
+        assert 'уже существует' in r.json()['study_year'][0]
+        group.refresh_from_db()
+        assert group.study_year == self.year
+        assert group.name == '7А'
 
     def test_delete_study_group(self):
         letters = ['А', 'Б', 'В', 'Г', 'Д']

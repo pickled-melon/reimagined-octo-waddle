@@ -50,10 +50,6 @@ const formLoading = ref(true);
 const itemToAdd = ref({});
 const itemToEdit = ref({});
 
-function teacherLabel(profile) {
-  return profile.user_display || profile.user;
-}
-
 const hasActiveFilter = computed(() => Object.keys(filters.value).length > 0);
 
 function resetFilters() {
@@ -150,7 +146,7 @@ onBeforeMount(async () => {
             <label class="form-label">Учитель</label>
             <select class="form-select" v-model="itemToAdd.teacher" required :disabled="profiles.length === 0">
               <option v-if="profiles.length === 0" :value="itemToAdd.teacher">Загрузка...</option>
-              <option v-for="p in profiles" :key="p.id" :value="p.user">{{ teacherLabel(p) }}</option>
+              <option v-for="p in profiles" :key="p.id" :value="p.user">{{ p.user_display }}</option>
             </select>
           </div>
           <div class="col-md-2">
@@ -192,7 +188,7 @@ onBeforeMount(async () => {
                 <select class="form-select form-select-sm" :disabled="profiles.length === 0" :value="filters.teacher || ''" @change="setColumnFilter('teacher', $event.target.value)">
                   <option v-if="profiles.length === 0" :value="filters.teacher || ''">Загрузка...</option>
                   <option v-else value="">Все</option>
-                  <option v-for="p in profiles" :key="p.id" :value="p.user">{{ teacherLabel(p) }}</option>
+                  <option v-for="p in profiles" :key="p.id" :value="p.user">{{ p.user_display }}</option>
                 </select>
               </th>
               <th>
@@ -246,7 +242,7 @@ onBeforeMount(async () => {
         <div class="mb-3">
           <label class="form-label">Учитель</label>
           <select class="form-select" v-model="itemToEdit.teacher">
-            <option v-for="p in profiles" :key="p.id" :value="p.user">{{ teacherLabel(p) }}</option>
+            <option v-for="p in profiles" :key="p.id" :value="p.user">{{ p.user_display }}</option>
           </select>
         </div>
         <div class="mb-3">
