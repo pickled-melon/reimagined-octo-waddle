@@ -41,7 +41,7 @@ class SubjectPictureInline(admin.TabularInline):
 
 @admin.register(Subject)
 class SubjectAdmin(admin.ModelAdmin):
-    list_display = ['title', 'type']
+    list_display = ['title']
     inlines = [SubjectPictureInline]
 
 @admin.register(SubjectPicture)

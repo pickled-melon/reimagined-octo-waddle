@@ -44,12 +44,7 @@ class Classroom(models.Model):
 
 class Subject(models.Model):
     user = models.ForeignKey("auth.User", verbose_name="Пользователь", on_delete=models.CASCADE, null=True, blank=True)
-    SUBJECT_TYPES = [
-        ('classroom', 'Классно-урочный'),
-        ('extracurricular', 'Внеурочный'),
-    ]
     title = models.CharField(max_length=200, unique=True, verbose_name="Название")
-    type = models.CharField(max_length=20, choices=SUBJECT_TYPES, default='classroom', verbose_name="Тип")
     classrooms = models.ManyToManyField(Classroom, blank=True, related_name='subjects', verbose_name="Требуемые кабинеты")
     groups = models.ManyToManyField('StudyGroup', blank=True, related_name='subjects', verbose_name="Учебные группы")
 

@@ -65,22 +65,6 @@ const useProfileStore = defineStore('profileStore', () => {
         otpActive.value = false;
     }
 
-    function checkOtpBeforeAction(router) {
-        if (!isAuthenticated.value) return true;
-        if (!isSuperuser.value && userRole.value !== 1) return true;
-        if (!hasOtpSetup.value) {
-            notyf.error('Настройте 2FA для выполнения операций');
-            router.push('/totp');
-            return false;
-        }
-        if (!otpActive.value) {
-            notyf.error('Введите код 2FA');
-            router.push('/totp');
-            return false;
-        }
-        return true;
-    }
-
     return {
         isAuthenticated,
         userName,
@@ -93,7 +77,6 @@ const useProfileStore = defineStore('profileStore', () => {
         logout,
         verifyOtp,
         markOtpInactive,
-        checkOtpBeforeAction,
     }
 })
 

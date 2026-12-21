@@ -17,7 +17,7 @@ const links = [
   { to: '/subjects', label: 'Дисциплины', icon: 'bi-book' },
   { to: '/study-years', label: 'Годы обучения', icon: 'bi-calendar' },
   { to: '/bell-schedules', label: 'Звонки', icon: 'bi-clock' },
-  { to: '/study-groups', label: 'Группы', icon: 'bi-people' },
+  { to: '/study-groups', label: 'Классы', icon: 'bi-people' },
   { to: '/user-subjects', label: 'Дисциплины учителей', icon: 'bi-person-badge' },
   { to: '/difficulties', label: 'Трудности', icon: 'bi-bar-chart' },
   { to: '/workloads', label: 'Нагрузки', icon: 'bi-list-check' },

@@ -14,10 +14,8 @@ const {
 
 const difficultyStatsConfig = [
   { key: 'count', label: 'Всего оценок' },
-  { key: 'avg', label: 'Ср. балл', format: 'float' },
+  { key: 'avg', label: 'Ср. балл' },
   { key: 'max', label: 'Макс. балл' },
-  { key: 'hard_count', label: 'Сложных' },
-  { key: 'easy_count', label: 'Легких' },
 ];
 
 const subjects = ref([]);
@@ -122,7 +120,7 @@ onBeforeMount(async () => {
               <td class="fw-semibold">{{ item.study_year_display }} класс</td>
               <td>{{ item.subject_display }}</td>
               <td><strong>{{ item.points }}</strong></td>
-              <td class="text-muted"><i class="bi bi-person-circle me-1"></i>{{ item.user_display }}</td>
+              <td class="text-muted">{{ item.user_display }}</td>
               <td class="text-end">
                 <button class="btn btn-sm btn-outline-primary me-1" @click="onEditClick(item)" data-bs-toggle="modal" data-bs-target="#editItemModal">
                   <i class="bi bi-pencil"></i>

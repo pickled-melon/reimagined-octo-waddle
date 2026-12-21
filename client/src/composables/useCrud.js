@@ -1,13 +1,11 @@
 import { ref, watch, computed } from 'vue';
 import axios from 'axios';
-import { useRouter } from 'vue-router';
 import useProfileStore from '@/stores/profileStore';
 import { storeToRefs } from 'pinia';
 import notyf from '@/notify';
 import { getErrorDetail } from '@/api';
 
 export function useCrud(apiUrl) {
-  const router = useRouter();
   const profileStore = useProfileStore();
   const { isSuperuser, userRole } = storeToRefs(profileStore);
   const canManage = computed(() =>
@@ -78,7 +76,6 @@ export function useCrud(apiUrl) {
 
   async function onRemove(id, confirmMessage) {
     if (!confirm(confirmMessage)) return false;
-    if (!profileStore.checkOtpBeforeAction(router)) return false;
     try {
       await axios.delete(`${apiUrl}${id}/`);
     } catch (error) {

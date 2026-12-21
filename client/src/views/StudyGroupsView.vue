@@ -13,9 +13,9 @@ const {
 } = useCrud('/api/study-groups/');
 
 const groupStatsConfig = [
-  { key: 'count', label: 'Всего групп' },
+  { key: 'count', label: 'Всего классов' },
   { key: 'total_students', label: 'Всего учеников' },
-  { key: 'avg_students', label: 'Ср. учеников', format: 'float' },
+  { key: 'avg_students', label: 'Ср. учеников' },
 ];
 
 const studyYears = ref([]);
@@ -46,13 +46,6 @@ async function onDeleteGroup(item) {
   await onRemove(item.id, `Удалить "${item.name}"?`);
 }
 
-function loadBarClass(percent) {
-  if (percent > 100) return 'bg-danger';
-  if (percent >= 85) return 'bg-warning';
-  if (percent > 0) return 'bg-success';
-  return 'bg-secondary';
-}
-
 onBeforeMount(async () => {
   await fetchUsers();
   studyYears.value = await getAll('/api/study-years/');
@@ -63,7 +56,7 @@ onBeforeMount(async () => {
 
 <template>
   <CrudPage
-    title="Учебные группы"
+    title="Учебные классы"
     icon="bi-people"
     :total-count="totalCount"
     :current-page="currentPage"
@@ -127,16 +120,11 @@ onBeforeMount(async () => {
                 <span v-if="item.enrollment_year">{{ item.enrollment_year }}</span>
                 <span v-else class="text-muted">—</span>
               </td>
-              <td style="min-width: 120px;">
-                <div class="d-flex justify-content-between small mb-1">
-                  <span>{{ item.total_hours }} / {{ item.max_weekly_hours }} ч.</span>
-                  <span v-if="item.load_percent > 100" class="text-danger fw-bold">+{{ (item.load_percent - 100).toFixed(1) }}%</span>
-                </div>
-                <div class="progress" style="height: 4px;">
-                  <div class="progress-bar" :class="loadBarClass(item.load_percent)" :style="{ width: Math.min(item.load_percent, 100) + '%' }"></div>
-                </div>
+              <td>
+                <span>{{ item.total_hours }} / {{ item.max_weekly_hours }} ч.</span>
+                <span v-if="item.load_percent > 100" class="fw-bold ms-1">+{{ (item.load_percent - 100).toFixed(1) }}%</span>
               </td>
-              <td class="text-muted"><i class="bi bi-person-circle me-1"></i>{{ item.user_display }}</td>
+              <td class="text-muted">{{ item.user_display }}</td>
               <td class="text-end">
                 <button class="btn btn-sm btn-outline-primary me-1" @click="onEditClick(item)" data-bs-toggle="modal" data-bs-target="#editItemModal">
                   <i class="bi bi-pencil"></i>

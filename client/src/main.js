@@ -47,6 +47,13 @@ axios.interceptors.response.use(
 
 const app = createApp(App)
 
+router.afterEach(() => {
+  document.querySelectorAll('.modal-backdrop').forEach(el => el.remove())
+  document.body.classList.remove('modal-open')
+  document.body.style.removeProperty('overflow')
+  document.body.style.removeProperty('padding-right')
+})
+
 app.use(createPinia())
 app.use(router)
 

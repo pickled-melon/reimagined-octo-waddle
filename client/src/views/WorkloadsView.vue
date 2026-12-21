@@ -54,6 +54,12 @@ function teacherLabel(profile) {
   return profile.user_display || profile.user;
 }
 
+const hasActiveFilter = computed(() => Object.keys(filters.value).length > 0);
+
+function resetFilters() {
+  filters.value = {};
+}
+
 function setColumnFilter(key, value) {
   const next = { ...filters.value };
   if (value === '') {
@@ -134,7 +140,7 @@ onBeforeMount(async () => {
             <input type="number" class="form-control" v-model="itemToAdd.hours_count" required />
           </div>
           <div class="col-md-3">
-            <label class="form-label">Группа</label>
+            <label class="form-label">Класс</label>
             <select class="form-select" v-model="itemToAdd.study_group" required :disabled="groups.length === 0">
               <option v-if="groups.length === 0" :value="itemToAdd.study_group">Загрузка...</option>
               <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
@@ -167,7 +173,7 @@ onBeforeMount(async () => {
           <thead class="table-light sticky-top">
             <tr>
               <th>Факт / План</th>
-              <th>Группа</th>
+              <th>Класс</th>
               <th>Учитель</th>
               <th>Дисциплина</th>
               <th>Автор</th>
@@ -176,59 +182,41 @@ onBeforeMount(async () => {
             <tr>
               <th></th>
               <th>
-                <div class="input-group input-group-sm">
-                  <select class="form-select form-select-sm" :disabled="groups.length === 0" :value="filters.group || ''" @change="setColumnFilter('group', $event.target.value)">
-                    <option v-if="groups.length === 0" :value="filters.group || ''">Загрузка...</option>
-                    <option v-else value="">Все</option>
-                    <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
-                  </select>
-                  <button v-if="filters.group" class="btn btn-outline-secondary" type="button" @click="setColumnFilter('group', '')">
-                    <i class="bi bi-x"></i>
-                  </button>
-                </div>
+                <select class="form-select form-select-sm" :disabled="groups.length === 0" :value="filters.group || ''" @change="setColumnFilter('group', $event.target.value)">
+                  <option v-if="groups.length === 0" :value="filters.group || ''">Загрузка...</option>
+                  <option v-else value="">Все</option>
+                  <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+                </select>
               </th>
               <th>
-                <div class="input-group input-group-sm">
-                  <select class="form-select form-select-sm" :disabled="profiles.length === 0" :value="filters.teacher || ''" @change="setColumnFilter('teacher', $event.target.value)">
-                    <option v-if="profiles.length === 0" :value="filters.teacher || ''">Загрузка...</option>
-                    <option v-else value="">Все</option>
-                    <option v-for="p in profiles" :key="p.id" :value="p.user">{{ teacherLabel(p) }}</option>
-                  </select>
-                  <button v-if="filters.teacher" class="btn btn-outline-secondary" type="button" @click="setColumnFilter('teacher', '')">
-                    <i class="bi bi-x"></i>
-                  </button>
-                </div>
+                <select class="form-select form-select-sm" :disabled="profiles.length === 0" :value="filters.teacher || ''" @change="setColumnFilter('teacher', $event.target.value)">
+                  <option v-if="profiles.length === 0" :value="filters.teacher || ''">Загрузка...</option>
+                  <option v-else value="">Все</option>
+                  <option v-for="p in profiles" :key="p.id" :value="p.user">{{ teacherLabel(p) }}</option>
+                </select>
               </th>
               <th>
-                <div class="input-group input-group-sm">
-                  <select class="form-select form-select-sm" :disabled="subjects.length === 0" :value="filters.subject || ''" @change="setColumnFilter('subject', $event.target.value)">
-                    <option v-if="subjects.length === 0" :value="filters.subject || ''">Загрузка...</option>
-                    <option v-else value="">Все</option>
-                    <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.title }}</option>
-                  </select>
-                  <button v-if="filters.subject" class="btn btn-outline-secondary" type="button" @click="setColumnFilter('subject', '')">
-                    <i class="bi bi-x"></i>
-                  </button>
-                </div>
+                <select class="form-select form-select-sm" :disabled="subjects.length === 0" :value="filters.subject || ''" @change="setColumnFilter('subject', $event.target.value)">
+                  <option v-if="subjects.length === 0" :value="filters.subject || ''">Загрузка...</option>
+                  <option v-else value="">Все</option>
+                  <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.title }}</option>
+                </select>
               </th>
               <th></th>
-              <th></th>
+              <th class="text-end">
+                <button class="btn btn-sm btn-outline-secondary" :disabled="!hasActiveFilter" @click="resetFilters">Сброс</button>
+              </th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="item in items" :key="item.id">
-              <td style="min-width: 120px;">
-                <div class="small mb-1">
-                  <span><strong>{{ item.distributed_lessons }} ч.</strong> / {{ item.hours_count }} ч.</span>
-                </div>
-                <div class="progress" style="height: 6px;">
-                  <div class="progress-bar bg-primary" :style="{ width: item.progress_percent + '%' }"></div>
-                </div>
+              <td>
+                <span><strong>{{ item.distributed_lessons }} ч.</strong> / {{ item.hours_count }} ч.</span>
               </td>
               <td>{{ item.study_group_display }}</td>
               <td>{{ item.teacher_display }}</td>
               <td>{{ item.subject_display }}</td>
-              <td class="text-muted"><i class="bi bi-person-circle me-1"></i>{{ item.user_display }}</td>
+              <td class="text-muted">{{ item.user_display }}</td>
               <td class="text-end">
                 <button class="btn btn-sm btn-outline-primary me-1" @click="onEditClick(item)" data-bs-toggle="modal" data-bs-target="#editItemModal">
                   <i class="bi bi-pencil"></i>
@@ -250,7 +238,7 @@ onBeforeMount(async () => {
           <input type="number" class="form-control" v-model="itemToEdit.hours_count" />
         </div>
         <div class="mb-3">
-          <label class="form-label">Группа</label>
+          <label class="form-label">Класс</label>
           <select class="form-select" v-model="itemToEdit.study_group">
             <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
           </select>

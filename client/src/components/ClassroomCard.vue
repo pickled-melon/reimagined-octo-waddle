@@ -26,7 +26,7 @@ function utilizationWidth(percent) {
             <i class="bi bi-people me-1"></i>до {{ item.capacity }} чел.
           </div>
           <div class="text-muted small mt-1" v-if="item.user_display">
-            <i class="bi bi-person-circle me-1"></i>{{ item.user_display }}
+            {{ item.user_display }}
           </div>
         </div>
         <div v-if="item.picture">
@@ -48,7 +48,7 @@ function utilizationWidth(percent) {
 
       <div class="d-flex justify-content-between small text-muted mb-1">
         <span><i class="bi bi-person-badge me-1"></i>Учителей: <strong class="text-dark">{{ item.teachers_count }}</strong></span>
-        <span><i class="bi bi-people me-1"></i>Групп: <strong class="text-dark">{{ item.groups_count }}</strong></span>
+        <span><i class="bi bi-people me-1"></i>Классов: <strong class="text-dark">{{ item.groups_count }}</strong></span>
       </div>
       <div class="small text-muted mb-2">
         <i class="bi bi-book me-1"></i>Предметов: <strong class="text-dark">{{ item.subjects_count }}</strong>

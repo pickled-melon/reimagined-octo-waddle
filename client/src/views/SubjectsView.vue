@@ -16,8 +16,7 @@ const {
 
 const subjectStatsConfig = [
   { key: 'count', label: 'Всего' },
-  { key: 'extracurricular_percent', label: 'Внеурочных', suffix: '%', format: 'float' },
-  { key: 'avg_difficulty', label: 'Ср. трудность', format: 'float' },
+  { key: 'avg_difficulty', label: 'Ср. трудность' },
   { key: 'total_hours', label: 'Всего часов' },
 ];
 
@@ -31,20 +30,14 @@ const albumSubject = ref({});
 const albumPictures = ref([]);
 const viewPictureUrl = ref('');
 
-const SUBJECT_TYPES = [
-  { value: 'classroom', label: 'Классно-урочный' },
-  { value: 'extracurricular', label: 'Внеурочный' },
-];
-
 function groupName(id) {
   const group = groups.value.find(g => g.id === id);
   return group ? group.name : id;
 }
 
-function buildSubjectForm(subject, defaultType) {
+function buildSubjectForm(subject) {
   const formData = new FormData();
   formData.set('title', subject.title);
-  formData.set('type', subject.type || defaultType);
   for (const id of subject.classrooms || []) {
     formData.append('classrooms', id);
   }
@@ -55,7 +48,7 @@ function buildSubjectForm(subject, defaultType) {
 }
 
 async function onSubjectAdd() {
-  await createItem(buildSubjectForm(subjectToAdd.value, 'classroom'), {
+  await createItem(buildSubjectForm(subjectToAdd.value), {
     headers: { 'Content-Type': 'multipart/form-data' }
   });
   subjectToAdd.value = { classrooms: [], groups: [] };
@@ -126,17 +119,11 @@ onBeforeMount(async () => {
     <template #form>
       <FormCard title="Добавить дисциплину" @submit="onSubjectAdd">
         <div class="row g-3 align-items-end">
-          <div class="col-md-3">
+          <div class="col-md-4">
             <label class="form-label">Название</label>
             <input class="form-control" v-model="subjectToAdd.title" required />
           </div>
-          <div class="col-md-2">
-            <label class="form-label">Тип</label>
-            <select class="form-select" v-model="subjectToAdd.type">
-              <option v-for="t in SUBJECT_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option>
-            </select>
-          </div>
-          <div class="col-md-2">
+          <div class="col-md-3">
             <label class="form-label">Требуемые кабинеты</label>
             <select class="form-select" multiple v-model="subjectToAdd.classrooms" :disabled="classrooms.length === 0">
               <option v-if="classrooms.length === 0">Загрузка...</option>
@@ -144,7 +131,7 @@ onBeforeMount(async () => {
             </select>
           </div>
           <div class="col-md-3">
-            <label class="form-label">Учебные группы</label>
+            <label class="form-label">Учебные классы</label>
             <select class="form-select" multiple v-model="subjectToAdd.groups" :disabled="groups.length === 0">
               <option v-if="groups.length === 0">Загрузка...</option>
               <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
@@ -163,10 +150,9 @@ onBeforeMount(async () => {
           <thead class="table-light sticky-top">
             <tr>
               <th>Название</th>
-              <th>Тип</th>
               <th>Часы/нед.</th>
               <th>Трудность</th>
-              <th>Группы</th>
+              <th>Классы</th>
               <th>Альбом</th>
               <th>Автор</th>
               <th class="text-end">Действия</th>
@@ -176,31 +162,22 @@ onBeforeMount(async () => {
             <tr v-for="item in items" :key="item.id">
               <td class="fw-semibold">{{ item.title }}</td>
               <td>
-                <span class="badge rounded-pill" :class="item.type === 'classroom' ? 'text-bg-info' : 'text-bg-warning'">
-                  {{ item.type_display }}
-                </span>
+                <span title="Суммарная нагрузка по всем классам">{{ item.total_hours }} ч.</span>
               </td>
               <td>
-                <span class="badge text-bg-light border" title="Суммарная нагрузка по всем классам">
-                  <i class="bi bi-clock me-1"></i>{{ item.total_hours }} ч.
-                </span>
+                <span title="Средний балл трудности">{{ item.avg_difficulty ? item.avg_difficulty.toFixed(1) : '—' }}</span>
               </td>
               <td>
-                <span class="badge rounded-pill text-bg-light border text-dark" title="Средний балл трудности">
-                  {{ item.avg_difficulty ? item.avg_difficulty.toFixed(1) : '—' }}
-                </span>
-              </td>
-              <td>
-                <span v-for="gid in item.groups" :key="gid" class="badge text-bg-secondary me-1">{{ groupName(gid) }}</span>
+                <span v-for="gid in item.groups" :key="gid" class="badge text-bg-light border text-dark me-1">{{ groupName(gid) }}</span>
                 <span v-if="!item.groups || !item.groups.length" class="text-muted small fst-italic">—</span>
               </td>
               <td>
                 <div v-if="item.pictures && item.pictures.length" class="d-flex gap-1 flex-wrap">
                   <img v-for="pic in item.pictures" :key="pic.id" :src="pic.image" class="rounded shadow-sm" style="max-height: 40px; cursor: pointer;" alt="" data-bs-toggle="modal" data-bs-target="#viewPictureModal" @click="onShowPicture(pic.image)">
                 </div>
-                <span v-else class="text-muted small fst-italic">Нет фото</span>
+                <span v-else class="text-muted small">Нет фото</span>
               </td>
-              <td class="text-muted"><i class="bi bi-person-circle me-1"></i>{{ item.user_display }}</td>
+              <td class="text-muted">{{ item.user_display }}</td>
               <td class="text-end">
                 <button class="btn btn-sm btn-outline-secondary me-1" @click="onAlbumEditClick(item)" data-bs-toggle="modal" data-bs-target="#albumModal" title="Альбом">
                   <i class="bi bi-images"></i>
@@ -225,19 +202,13 @@ onBeforeMount(async () => {
           <input class="form-control" v-model="subjectToEdit.title" />
         </div>
         <div class="mb-3">
-          <label class="form-label">Тип</label>
-          <select class="form-select" v-model="subjectToEdit.type">
-            <option v-for="t in SUBJECT_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option>
-          </select>
-        </div>
-        <div class="mb-3">
           <label class="form-label">Требуемые кабинеты</label>
           <select class="form-select" multiple v-model="subjectToEdit.classrooms">
             <option v-for="c in classrooms" :key="c.id" :value="c.id">{{ c.number }}</option>
           </select>
         </div>
         <div class="mb-3">
-          <label class="form-label">Учебные группы</label>
+          <label class="form-label">Учебные классы</label>
           <select class="form-select" multiple v-model="subjectToEdit.groups">
             <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
           </select>

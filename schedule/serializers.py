@@ -26,17 +26,6 @@ class ProfileSerializer(serializers.ModelSerializer):
     def get_user_display(self, obj):
         return user_full_name(obj.user)
 
-    def update(self, instance, validated_data):
-        user_data = validated_data.pop('user', {})
-        user = instance.user
-        if user is not None:
-            if 'first_name' in user_data:
-                user.first_name = user_data['first_name']
-            if 'last_name' in user_data:
-                user.last_name = user_data['last_name']
-            user.save()
-        return super().update(instance, validated_data)
-
 
 class ClassroomSerializer(serializers.ModelSerializer):
     user_display = serializers.SerializerMethodField()
@@ -96,7 +85,6 @@ class SubjectPictureSerializer(serializers.ModelSerializer):
 
 
 class SubjectSerializer(serializers.ModelSerializer):
-    type_display = serializers.CharField(source='get_type_display', read_only=True)
     pictures = SubjectPictureSerializer(many=True, read_only=True)
     user_display = serializers.SerializerMethodField()
     total_hours = serializers.SerializerMethodField()
@@ -106,7 +94,7 @@ class SubjectSerializer(serializers.ModelSerializer):
     class Meta:
         model = Subject
         fields = [
-            'id', 'title', 'type', 'type_display', 'classrooms', 'classrooms_count',
+            'id', 'title', 'classrooms', 'classrooms_count',
             'groups',
             'pictures', 'user', 'user_display', 'total_hours', 'avg_difficulty',
         ]
@@ -118,8 +106,6 @@ class SubjectSerializer(serializers.ModelSerializer):
         return obj.workloads.aggregate(total=Sum('hours_count'))['total'] or 0
 
     def get_avg_difficulty(self, obj):
-        if obj.type == 'extracurricular':
-            return None
         avg = obj.difficulties.aggregate(avg=Avg('points'))['avg']
         return round(avg, 1) if avg else 0
 

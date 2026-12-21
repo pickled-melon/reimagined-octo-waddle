@@ -40,7 +40,7 @@ class ProfileViewSetTestCase(BaseTestCase):
         assert r.status_code in (403, 404)
         assert not User.objects.filter(username='newuser').exists()
 
-    def test_update_profile_names_and_role(self):
+    def test_profile_update_not_allowed(self):
         user = User.objects.create(
             username='profile-user',
             first_name='Старое',
@@ -53,18 +53,13 @@ class ProfileViewSetTestCase(BaseTestCase):
             'patronymic_name': 'Сергеевич',
             'role': Profile.Role.METHODIST,
         }, format='json')
-        assert r.status_code == 200
+        assert r.status_code == 405
         user.refresh_from_db()
         profile.refresh_from_db()
-        assert user.first_name == 'Иван'
-        assert user.last_name == 'Петров'
-        assert profile.patronymic_name == 'Сергеевич'
-        assert profile.role == Profile.Role.METHODIST
-        data = r.json()
-        assert data['first_name'] == 'Иван'
-        assert data['last_name'] == 'Петров'
-        assert data['user_display'] == 'Петров Иван Сергеевич'
-        assert data['role_display'] == 'Методист'
+        assert user.first_name == 'Старое'
+        assert user.last_name == 'Старая'
+        assert profile.patronymic_name == ''
+        assert profile.role == Profile.Role.UNDEFINED
 
     def test_all_users_returns_display_name(self):
         user = User.objects.create(
@@ -120,6 +115,20 @@ class ClassroomViewSetTestCase(BaseTestCase):
         assert item['utilization_percent'] == 33.3
         assert item['daily_load'] == {'1': 1, '2': 1, '3': 0, '4': 0, '5': 0, '6': 0}
 
+    def test_stats_rounds_average(self):
+        for number, capacity in [('stats-room-1', 25), ('stats-room-2', 30), ('stats-room-3', 31)]:
+            baker.make('schedule.Classroom', number=number, capacity=capacity)
+        r = self.client.get('/api/classrooms/stats/')
+        assert r.status_code == 200
+        data = r.json()
+        assert data['count'] == 3
+        assert data['avg'] == 28.7
+
+    def test_stats_without_classrooms_keeps_null_average(self):
+        r = self.client.get('/api/classrooms/stats/')
+        assert r.status_code == 200
+        assert r.json()['avg'] is None
+
     def test_update_classroom(self):
         classroom = baker.make('schedule.Classroom', number=seq('room-'), capacity=20)
         r = self.client.patch(f'/api/classrooms/{classroom.id}/', {
@@ -148,12 +157,10 @@ class SubjectViewSetTestCase(BaseTestCase):
         data = r.json()
         assert len(data['results']) == 1
         assert data['results'][0]['title'] == subject.title
-        assert data['results'][0]['type'] == subject.type
 
     def test_create_subject(self):
         r = self.client.post('/api/subjects/', {
             'title': 'Физика',
-            'type': 'classroom',
         })
         assert r.status_code == 201
         subject = Subject.objects.get(title='Физика')
@@ -171,14 +178,12 @@ class SubjectViewSetTestCase(BaseTestCase):
         baker.make('schedule.Workload', study_group=group, teacher=teacher, subject=subject, hours_count=10)
         baker.make('schedule.Difficulty', study_year=year1, subject=subject, points=8)
         baker.make('schedule.Difficulty', study_year=year2, subject=subject, points=5)
-        extra = baker.make('schedule.Subject', title='Кружок', type='extracurricular')
 
         r = self.client.get('/api/subjects/')
         items = {item['id']: item for item in r.json()['results']}
         assert items[subject.id]['total_hours'] == 10
         assert items[subject.id]['avg_difficulty'] == 6.5
         assert items[subject.id]['classrooms_count'] == 2
-        assert items[extra.id]['avg_difficulty'] is None
 
     def test_update_subject(self):
         subject = baker.make('schedule.Subject', title=seq('subject-'))
@@ -235,6 +240,15 @@ class StudyYearViewSetTestCase(BaseTestCase):
         assert item['groups_count'] == 2
         assert item['avg_students'] == 25
         assert item['avg_difficulty'] == 8.5
+
+    def test_stats_rounds_averages(self):
+        baker.make('schedule.StudyYear', year=20, max_weekly_hours=20, max_daily_hours=6)
+        baker.make('schedule.StudyYear', year=21, max_weekly_hours=25, max_daily_hours=7)
+        r = self.client.get('/api/study-years/stats/')
+        assert r.status_code == 200
+        data = r.json()
+        assert data['avg_weekly'] == 22.5
+        assert data['avg_daily'] == 6.5
 
     def test_delete_study_year_with_groups_returns_error(self):
         year = baker.make('schedule.StudyYear', year=7, max_weekly_hours=32, max_daily_hours=7)
@@ -436,6 +450,16 @@ class DifficultyViewSetTestCase(BaseTestCase):
         difficulty = Difficulty.objects.get()
         assert difficulty.user == self.user
 
+    def test_stats_rounds_average(self):
+        year = baker.make('schedule.StudyYear', year=seq(1), max_weekly_hours=32, max_daily_hours=7)
+        for index, points in enumerate([5, 8, 9], start=1):
+            subject = baker.make('schedule.Subject', title=f'diff-stats-{index}')
+            baker.make('schedule.Difficulty', study_year=year, subject=subject, points=points)
+        r = self.client.get('/api/difficulties/stats/')
+        assert r.status_code == 200
+        data = r.json()
+        assert data['avg'] == 7.3
+
     def test_update_difficulty(self):
         year = baker.make('schedule.StudyYear', year=seq(1), max_weekly_hours=32, max_daily_hours=7)
         subject = baker.make('schedule.Subject', title=seq('subject-'))
@@ -499,6 +523,20 @@ class StudyGroupViewSetTestCase(BaseTestCase):
         assert item['total_hours'] == 5
         assert item['max_weekly_hours'] == 32
         assert item['load_percent'] == 15.6
+
+    def test_stats_rounds_average(self):
+        for letter, students_count in [('А', 20), ('Б', 25), ('В', 26)]:
+            baker.make(
+                'schedule.StudyGroup',
+                study_year=self.year,
+                letter=letter,
+                students_count=students_count,
+            )
+        r = self.client.get('/api/study-groups/stats/')
+        assert r.status_code == 200
+        data = r.json()
+        assert data['total_students'] == 71
+        assert data['avg_students'] == 23.7
 
     def test_create_study_group_without_letter(self):
         r = self.client.post('/api/study-groups/', {

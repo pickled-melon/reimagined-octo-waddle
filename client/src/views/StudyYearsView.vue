@@ -13,9 +13,9 @@ const {
 
 const studyYearStatsConfig = [
   { key: 'count', label: 'Всего параллелей' },
-  { key: 'avg_weekly', label: 'Ср. макс. нед.', format: 'float' },
-  { key: 'avg_daily', label: 'Ср. макс. днев.', format: 'float' },
-  { key: 'avg_groups', label: 'Ср. групп на параллель', format: 'float' },
+  { key: 'avg_weekly', label: 'Ср. макс. нед.' },
+  { key: 'avg_daily', label: 'Ср. макс. днев.' },
+  { key: 'avg_groups', label: 'Ср. классов на параллель' },
 ];
 
 const studyYearToAdd = ref({});
@@ -103,20 +103,12 @@ onBeforeMount(async () => {
           <tbody>
             <tr v-for="item in items" :key="item.id">
               <td class="fw-semibold">{{ item.year }} класс</td>
-              <td>
-                <span class="badge text-bg-light border">
-                  <i class="bi bi-people me-1"></i>{{ item.groups_count }}
-                </span>
-              </td>
+              <td>{{ item.groups_count }}</td>
               <td>{{ item.avg_students }} чел.</td>
-              <td>
-                <span class="badge rounded-pill text-bg-light border text-dark">
-                  {{ item.avg_difficulty ? item.avg_difficulty.toFixed(1) : '—' }}
-                </span>
-              </td>
+              <td>{{ item.avg_difficulty ? item.avg_difficulty.toFixed(1) : '—' }}</td>
               <td><strong>{{ item.max_weekly_hours }}</strong> ч.</td>
               <td><strong>{{ item.max_daily_hours }}</strong> ч.</td>
-              <td class="text-muted"><i class="bi bi-person-circle me-1"></i>{{ item.user_display }}</td>
+              <td class="text-muted">{{ item.user_display }}</td>
               <td class="text-end">
                 <button class="btn btn-sm btn-outline-primary me-1" @click="onStudyYearEditClick(item)" data-bs-toggle="modal" data-bs-target="#editStudyYearModal">
                   <i class="bi bi-pencil"></i>

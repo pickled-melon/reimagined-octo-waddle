@@ -13,9 +13,9 @@ const {
 
 const bellStatsConfig = [
   { key: 'count', label: 'Всего слотов' },
-  { key: 'avg_duration', label: 'Ср. длит.', suffix: 'мин.', format: 'float' },
+  { key: 'avg_duration', label: 'Ср. длит.', suffix: 'мин.' },
   { key: 'total_lessons', label: 'Всего уроков' },
-  { key: 'avg_lessons_per_slot', label: 'Ср. уроков/слот', format: 'float' },
+  { key: 'avg_lessons_per_slot', label: 'Ср. уроков/слот' },
 ];
 
 const bellToAdd = ref({});
@@ -40,13 +40,6 @@ async function onUpdateBell() {
 
 async function onDeleteBell(item) {
   await onRemove(item.id, `Удалить ${item.lesson_number}-й урок?`);
-}
-
-function loadBadgeClass(count) {
-  if (count >= 20) return 'text-bg-danger';
-  if (count >= 10) return 'text-bg-warning';
-  if (count > 0) return 'text-bg-info';
-  return 'text-bg-light border text-muted';
 }
 
 onBeforeMount(async () => {
@@ -111,17 +104,11 @@ onBeforeMount(async () => {
               <td class="fw-semibold">{{ item.lesson_number }}</td>
               <td>{{ item.start_time }}</td>
               <td>{{ item.end_time }}</td>
+              <td>{{ item.duration_minutes }} мин.</td>
               <td>
-                <span class="badge text-bg-light border">
-                  <i class="bi bi-hourglass-split me-1"></i>{{ item.duration_minutes }} мин.
-                </span>
+                <span title="Количество уроков, идущих в это время">{{ item.lessons_count }} ур.</span>
               </td>
-              <td>
-                <span class="badge rounded-pill" :class="loadBadgeClass(item.lessons_count)" title="Количество уроков, идущих в это время">
-                  <i class="bi bi-journal-bookmark me-1"></i>{{ item.lessons_count }} ур.
-                </span>
-              </td>
-              <td class="text-muted"><i class="bi bi-person-circle me-1"></i>{{ item.user_display }}</td>
+              <td class="text-muted">{{ item.user_display }}</td>
               <td class="text-end">
                 <button class="btn btn-sm btn-outline-primary me-1" @click="onBellEditClick(item)" data-bs-toggle="modal" data-bs-target="#editBellModal">
                   <i class="bi bi-pencil"></i>

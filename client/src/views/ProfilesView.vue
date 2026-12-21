@@ -1,38 +1,16 @@
 <script setup>
-import { ref, onBeforeMount } from 'vue';
+import { onBeforeMount } from 'vue';
 import { useCrud } from '@/composables/useCrud';
 import CrudPage from '@/components/CrudPage.vue';
-import EditModal from '@/components/EditModal.vue';
 
 const {
   items, totalCount, currentPage, pageSize, stats,
-  users, selectedUserId, fetchUsers, fetchData, fetchStats, updateItem
+  users, selectedUserId, fetchUsers, fetchData, fetchStats
 } = useCrud('/api/profile/');
 
 const profileStatsConfig = [
   { key: 'count', label: 'Всего' },
 ];
-
-const profileToEdit = ref({});
-
-const ROLES = [
-  { value: 0, label: 'Не определена' },
-  { value: 1, label: 'Методист' },
-  { value: 3, label: 'Учитель' },
-];
-
-function onProfileEditClick(item) {
-  profileToEdit.value = { ...item };
-}
-
-async function onUpdateProfile() {
-  await updateItem(profileToEdit.value.id, {
-    last_name: profileToEdit.value.last_name || '',
-    first_name: profileToEdit.value.first_name || '',
-    patronymic_name: profileToEdit.value.patronymic_name || '',
-    role: profileToEdit.value.role,
-  });
-}
 
 onBeforeMount(async () => {
   await fetchUsers();
@@ -66,54 +44,17 @@ onBeforeMount(async () => {
               <th>Логин</th>
               <th>ФИО</th>
               <th>Роль</th>
-              <th class="text-end">Действия</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="item in items" :key="item.id">
-              <td class="fw-semibold text-primary">{{ item.username }}</td>
+              <td class="fw-semibold">{{ item.username }}</td>
               <td>{{ item.user_display }}</td>
-              <td>
-                <span class="badge rounded-pill text-bg-light border text-dark">
-                  {{ item.role_display }}
-                </span>
-              </td>
-              <td class="text-end">
-                <button class="btn btn-sm btn-outline-primary" @click="onProfileEditClick(item)" data-bs-toggle="modal" data-bs-target="#editProfileModal">
-                  <i class="bi bi-pencil"></i>
-                </button>
-              </td>
+              <td>{{ item.role_display }}</td>
             </tr>
           </tbody>
         </table>
       </div>
-    </template>
-
-    <template #modals>
-      <EditModal id="editProfileModal" title="Редактировать профиль" @save="onUpdateProfile">
-        <div class="mb-3">
-          <label class="form-label">Логин</label>
-          <input class="form-control" :value="profileToEdit.username" disabled />
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Фамилия</label>
-          <input class="form-control" v-model="profileToEdit.last_name" />
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Имя</label>
-          <input class="form-control" v-model="profileToEdit.first_name" />
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Отчество</label>
-          <input class="form-control" v-model="profileToEdit.patronymic_name" />
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Роль</label>
-          <select class="form-select" v-model="profileToEdit.role">
-            <option v-for="r in ROLES" :key="r.value" :value="r.value">{{ r.label }}</option>
-          </select>
-        </div>
-      </EditModal>
     </template>
   </CrudPage>
 </template>

@@ -26,22 +26,11 @@ const canManage = computed(() =>
   storeIsSuperuser.value || userRole.value === 1
 );
 
-const formattedStats = computed(() => {
+const visibleStats = computed(() => {
   if (!props.stats || !props.statsConfig) return [];
-  return props.statsConfig
-    .filter(item =>
-      props.stats[item.key] !== null && props.stats[item.key] !== undefined
-    )
-    .map(item => {
-      const value = props.stats[item.key];
-      let displayValue = value;
-      if (item.format === 'float') displayValue = Number(value).toFixed(1);
-      else if (item.format === 'int') displayValue = parseInt(value, 10);
-      else if (typeof value === 'number' && !Number.isInteger(value)) {
-        displayValue = value.toFixed(1);
-      }
-      return { ...item, displayValue };
-    });
+  return props.statsConfig.filter(item =>
+    props.stats[item.key] !== null && props.stats[item.key] !== undefined
+  );
 });
 </script>
 
@@ -52,9 +41,9 @@ const formattedStats = computed(() => {
         <div class="d-flex align-items-center gap-3 flex-wrap">
           <h1 class="h3 mb-0"><i :class="['bi', icon, 'me-2']"></i>{{ title }}</h1>
 
-          <div v-if="stats && formattedStats.length" class="d-flex gap-3 text-muted small border-start ps-3 flex-wrap">
-            <span v-for="item in formattedStats" :key="item.key">
-              {{ item.label }}: <strong>{{ item.displayValue }}{{ item.suffix ? ' ' + item.suffix : '' }}</strong>
+          <div v-if="stats && visibleStats.length" class="d-flex gap-3 text-muted small border-start ps-3 flex-wrap">
+            <span v-for="item in visibleStats" :key="item.key">
+              {{ item.label }}: <strong>{{ stats[item.key] }}{{ item.suffix ? ' ' + item.suffix : '' }}</strong>
             </span>
           </div>
         </div>

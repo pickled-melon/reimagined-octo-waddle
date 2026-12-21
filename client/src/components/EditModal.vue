@@ -3,7 +3,6 @@ defineProps({
   id: { type: String, required: true },
   title: { type: String, required: true },
   loading: { type: Boolean, default: false },
-  disabled: { type: Boolean, default: false },
 });
 
 defineEmits(['save']);
@@ -22,7 +21,7 @@ defineEmits(['save']);
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
-          <button type="button" class="btn btn-primary" data-bs-dismiss="modal" :disabled="loading || disabled" @click="$emit('save')">Сохранить</button>
+          <button type="button" class="btn btn-primary" data-bs-dismiss="modal" :disabled="loading" @click="$emit('save')">Сохранить</button>
         </div>
       </div>
     </div>

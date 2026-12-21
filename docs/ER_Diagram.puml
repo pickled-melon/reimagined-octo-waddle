@@ -52,7 +52,6 @@ entity "Subject" as subject {
     user_id : bigint <<FK>>
     --
     * title : varchar(200) <<UQ>>
-    * type : varchar(20)
 }
 
 entity "Classroom" as classroom {

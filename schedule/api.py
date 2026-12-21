@@ -45,7 +45,6 @@ def delete_protected(instance):
 class ProfileViewSet(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
-    mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
     queryset = Profile.objects.select_related('user').all().order_by(
@@ -53,11 +52,6 @@ class ProfileViewSet(
     )
     serializer_class = ProfileSerializer
     permission_classes = [IsAuthenticated, IsPrivilegedOrTeacher]
-
-    def get_permissions(self):
-        if self.action in ['update', 'partial_update']:
-            return [IsAuthenticated(), CanModify(), TotpRequired()]
-        return super().get_permissions()
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -181,12 +175,15 @@ class ClassroomViewSet(
     def get_queryset(self):
         qs = super().get_queryset()
         user = self.request.user
+
         if is_privileged(user):
             user_id = self.request.query_params.get('user')
+
             if user_id:
                 qs = qs.filter(user_id=user_id)
         elif not is_teacher(user):
             return qs.none()
+        
         return qs.annotate(
             weekly_lessons=Count('lessons', distinct=True),
             teachers_count=Count('lessons__workload__teacher', distinct=True),
@@ -208,6 +205,10 @@ class ClassroomViewSet(
             max=Max("capacity"),
             min=Min("capacity"),
         )
+
+        if stats['avg'] is not None:
+            stats['avg'] = round(stats['avg'], 1)
+        
         return Response(stats)
 
 
@@ -249,13 +250,10 @@ class SubjectViewSet(
     def get_stats(self, request, *args, **kwargs):
         qs = self.get_queryset()
         total = qs.count()
-        extra = qs.filter(type='extracurricular').count()
-        extra_percent = round(extra / total * 100, 1) if total else 0
         total_hours = qs.aggregate(total=Sum('workloads__hours_count'))['total'] or 0
         avg_diff = qs.aggregate(avg=Avg('difficulties__points'))['avg'] or 0
         stats = {
             'count': total,
-            'extracurricular_percent': extra_percent,
             'total_hours': total_hours,
             'avg_difficulty': round(avg_diff, 1),
         }
@@ -346,6 +344,9 @@ class StudyYearViewSet(
             avg_weekly=Avg("max_weekly_hours"),
             avg_daily=Avg("max_daily_hours"),
         )
+        for key in ('avg_weekly', 'avg_daily'):
+            if stats[key] is not None:
+                stats[key] = round(stats[key], 1)
         stats['count'] = count
         stats['avg_groups'] = avg_groups
         return Response(stats)
@@ -499,8 +500,8 @@ class DifficultyViewSet(
             max=Max("points"),
             min=Min("points"),
         )
-        stats['hard_count'] = qs.filter(points__gte=8).count()
-        stats['easy_count'] = qs.filter(points__lte=4).count()
+        if stats['avg'] is not None:
+            stats['avg'] = round(stats['avg'], 1)
         return Response(stats)
 
 
@@ -545,6 +546,8 @@ class StudyGroupViewSet(
             total_students=Sum("students_count"),
             avg_students=Avg("students_count"),
         )
+        if stats['avg_students'] is not None:
+            stats['avg_students'] = round(stats['avg_students'], 1)
         return Response(stats)
 
 
