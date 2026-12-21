@@ -14,7 +14,7 @@ async function onLoginClick() {
     try {
         await profileStore.login(username.value, password.value);
         router.push('/');
-    } catch (e) {
+    } catch {
         errorText.value = "Неверный логин или пароль";
     }
 }

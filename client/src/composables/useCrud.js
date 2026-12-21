@@ -107,6 +107,7 @@ export function useCrud(apiUrl) {
     users,
     selectedUserId,
     filters,
+    canManage,
     isSuperuser,
     fetchUsers,
     fetchData,

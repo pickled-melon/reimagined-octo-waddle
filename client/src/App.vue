@@ -118,7 +118,7 @@ async function onLogoutButtonClick() {
   color: #fff !important;
   background-color: rgba(255, 255, 255, 0.1);
 }
-.nav-link.router-link-active {
+.nav-link.active {
   color: #fff !important;
   background-color: #0d6efd;
   font-weight: 500;

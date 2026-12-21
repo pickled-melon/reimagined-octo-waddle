@@ -60,8 +60,6 @@ class ProfileViewSet(
             user_id = self.request.query_params.get('user')
             if user_id:
                 qs = qs.filter(user_id=user_id)
-        elif not is_teacher(user):
-            return qs.none()
         return qs
 
     @action(detail=False, methods=["GET"], url_path="stats")
@@ -71,24 +69,22 @@ class ProfileViewSet(
 
     @action(detail=False, url_path="me", methods=['GET'], permission_classes=[IsAuthenticated])
     def get_me(self, request, *args, **kwargs):
-        data = {'is_authenticated': self.request.user.is_authenticated}
-        if self.request.user.is_authenticated:
-            profile = getattr(self.request.user, 'profile', None)
-            totp_remaining = 0
-            if self.request.session.get('totp_activated'):
-                totp_remaining = max(
-                    0,
-                    self.request.session.get('totp_timeout', 0) - int(time.time())
-                )
-            data.update({
-                "username": self.request.user.username,
-                "id": self.request.user.id,
-                "role": profile.role if profile else 0,
-                "is_superuser": self.request.user.is_superuser,
-                "has_totp_setup": bool(profile.totp_key) if profile else False,
-                "totp_remaining": totp_remaining,
-            })
-        return Response(data=data)
+        profile = getattr(request.user, 'profile', None)
+        totp_remaining = 0
+        if request.session.get('totp_activated'):
+            totp_remaining = max(
+                0,
+                request.session.get('totp_timeout', 0) - int(time.time())
+            )
+        return Response(data={
+            "is_authenticated": True,
+            "username": request.user.username,
+            "id": request.user.id,
+            "role": profile.role if profile else 0,
+            "is_superuser": request.user.is_superuser,
+            "has_totp_setup": bool(profile.totp_key) if profile else False,
+            "totp_remaining": totp_remaining,
+        })
 
     @action(detail=False, url_path="logout", methods=['POST'], permission_classes=[IsAuthenticated])
     def logout(self, *args, **kwargs):
@@ -181,8 +177,6 @@ class ClassroomViewSet(
 
             if user_id:
                 qs = qs.filter(user_id=user_id)
-        elif not is_teacher(user):
-            return qs.none()
         
         return qs.annotate(
             weekly_lessons=Count('lessons', distinct=True),
@@ -236,8 +230,6 @@ class SubjectViewSet(
             user_id = self.request.query_params.get('user')
             if user_id:
                 qs = qs.filter(user_id=user_id)
-        elif not is_teacher(user):
-            return qs.none()
         return qs
 
     def perform_create(self, serializer):
@@ -284,8 +276,6 @@ class SubjectPictureViewSet(
             user_id = self.request.query_params.get('user')
             if user_id:
                 qs = qs.filter(user_id=user_id)
-        elif not is_teacher(user):
-            return qs.none()
         return qs
 
     def perform_create(self, serializer):
@@ -324,8 +314,6 @@ class StudyYearViewSet(
             user_id = self.request.query_params.get('user')
             if user_id:
                 qs = qs.filter(user_id=user_id)
-        elif not is_teacher(user):
-            return qs.none()
         return qs
 
     def perform_create(self, serializer):
@@ -376,8 +364,6 @@ class BellScheduleViewSet(
             user_id = self.request.query_params.get('user')
             if user_id:
                 qs = qs.filter(user_id=user_id)
-        elif not is_teacher(user):
-            return qs.none()
         return qs.annotate(lessons_count=Count('lessons', distinct=True))
 
     def perform_create(self, serializer):
@@ -431,8 +417,6 @@ class UserSubjectViewSet(
             user_id = self.request.query_params.get('user')
             if user_id:
                 qs = qs.filter(creator_id=user_id)
-        elif not is_teacher(user):
-            return qs.none()
         return qs
 
     def perform_create(self, serializer):
@@ -481,8 +465,6 @@ class DifficultyViewSet(
             user_id = self.request.query_params.get('user')
             if user_id:
                 qs = qs.filter(user_id=user_id)
-        elif not is_teacher(user):
-            return qs.none()
         return qs
 
     def perform_create(self, serializer):
@@ -529,8 +511,6 @@ class StudyGroupViewSet(
             user_id = self.request.query_params.get('user')
             if user_id:
                 qs = qs.filter(user_id=user_id)
-        elif not is_teacher(user):
-            return qs.none()
         return qs
 
     def perform_create(self, serializer):
@@ -577,8 +557,6 @@ class WorkloadViewSet(
                 qs = qs.filter(user_id=user_id)
         elif is_teacher(user):
             qs = qs.filter(teacher=user)
-        else:
-            return qs.none()
 
         teacher = self.request.query_params.get('teacher')
         if teacher and teacher.isdigit():
@@ -669,8 +647,6 @@ class LessonViewSet(
                 qs = qs.filter(user_id=user_id)
         elif is_teacher(user):
             qs = qs.filter(workload__teacher=user)
-        else:
-            return qs.none()
 
         week_day = self.request.query_params.get('week_day')
         if week_day and week_day.isdigit():

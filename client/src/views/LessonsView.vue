@@ -1,26 +1,19 @@
 <script setup>
 import { ref, computed, onBeforeMount } from 'vue';
-import { storeToRefs } from 'pinia';
-import useProfileStore from '@/stores/profileStore';
 import { useCrud } from '@/composables/useCrud';
 import { getAll } from '@/api';
 import CrudPage from '@/components/CrudPage.vue';
 import FormCard from '@/components/FormCard.vue';
 import EditModal from '@/components/EditModal.vue';
+import LessonFormFields from '@/components/LessonFormFields.vue';
 
 const {
-  items, totalCount, currentPage, pageSize, stats, filters,
-  users, selectedUserId, isSuperuser, fetchUsers, fetchData, fetchStats,
+  items, totalCount, currentPage, pageSize, stats, filters, canManage,
+  users, selectedUserId, fetchUsers, fetchData, fetchStats,
   createItem, updateItem, onRemove
 } = useCrud('/api/lessons/');
 
 const hasActiveFilter = computed(() => Object.keys(filters.value).length > 0);
-
-const { userRole } = storeToRefs(useProfileStore());
-
-const canExport = computed(() =>
-  isSuperuser.value || userRole.value === 1
-);
 
 const exportUrl = computed(() => {
   const params = new URLSearchParams();
@@ -66,29 +59,10 @@ const formLoading = ref(true);
 const itemToAdd = ref({});
 const itemToEdit = ref({});
 
-const workloadMap = computed(() => {
-  const map = {};
-  for (const w of workloads.value) map[w.id] = w;
-  return map;
-});
-
-const selectedWorkloadAdd = computed(() => workloadMap.value[itemToAdd.value.workload] || null);
-const selectedWorkloadEdit = computed(() => workloadMap.value[itemToEdit.value.workload] || null);
-
 const WEEK_DAYS = [
   { value: 1, label: 'Пн' }, { value: 2, label: 'Вт' }, { value: 3, label: 'Ср' },
   { value: 4, label: 'Чт' }, { value: 5, label: 'Пт' }, { value: 6, label: 'Сб' },
 ];
-
-function workloadLabel(w) {
-  return w.study_group_display && w.subject_display
-    ? `${w.study_group_display} — ${w.subject_display}`
-    : `Нагрузка #${w.id}`;
-}
-
-function bellLabel(b) {
-  return `${b.lesson_number}-й урок`;
-}
 
 async function onAdd() {
   await createItem({ ...itemToAdd.value });
@@ -114,16 +88,19 @@ async function onDeleteLesson(item) {
 
 onBeforeMount(async () => {
   await fetchUsers();
-  await Promise.all([
-    getAll('/api/workloads/').then(data => { workloads.value = data; }),
-    getAll('/api/classrooms/').then(data => { classrooms.value = data; }),
-    getAll('/api/bell-schedules/').then(data => { bells.value = data; }),
-    getAll('/api/profile/').then(data => { profiles.value = data; }),
-    getAll('/api/study-groups/').then(data => { groups.value = data; }),
-    getAll('/api/subjects/').then(data => { subjects.value = data; }),
-  ]).finally(() => {
+  try {
+    [workloads.value, classrooms.value, bells.value, profiles.value, groups.value, subjects.value] =
+      await Promise.all([
+        getAll('/api/workloads/'),
+        getAll('/api/classrooms/'),
+        getAll('/api/bell-schedules/'),
+        getAll('/api/profile/'),
+        getAll('/api/study-groups/'),
+        getAll('/api/subjects/'),
+      ]);
+  } finally {
     formLoading.value = false;
-  });
+  }
   await fetchData(1);
   await fetchStats();
 });
@@ -145,7 +122,7 @@ onBeforeMount(async () => {
   >
     <template #header-actions>
       <a
-        v-if="canExport"
+        v-if="canManage"
         :href="exportUrl"
         target="_blank"
         rel="noopener"
@@ -157,52 +134,18 @@ onBeforeMount(async () => {
 
     <template #form>
       <FormCard title="Добавить занятие" @submit="onAdd">
-        <div class="row g-3 align-items-end">
-          <div class="col-md-2">
-            <label class="form-label">День</label>
-            <select class="form-select" v-model="itemToAdd.week_day" required>
-              <option v-for="d in WEEK_DAYS" :key="d.value" :value="d.value">{{ d.label }}</option>
-            </select>
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">Нагрузка</label>
-            <select class="form-select" v-model="itemToAdd.workload" required :disabled="workloads.length === 0">
-              <option v-if="workloads.length === 0" :value="itemToAdd.workload">Загрузка...</option>
-              <option v-for="w in workloads" :key="w.id" :value="w.id">{{ workloadLabel(w) }}</option>
-            </select>
-          </div>
-          <div class="col-md-3">
-            <label class="form-label">Кабинет</label>
-            <select class="form-select" v-model="itemToAdd.classroom" required :disabled="classrooms.length === 0">
-              <option v-if="classrooms.length === 0" :value="itemToAdd.classroom">Загрузка...</option>
-              <option v-for="c in classrooms" :key="c.id" :value="c.id">Каб. {{ c.number }}</option>
-            </select>
-          </div>
-          <div class="col-md-2">
-            <label class="form-label">Слот</label>
-            <select class="form-select" v-model="itemToAdd.bell_schedule" required :disabled="bells.length === 0">
-              <option v-if="bells.length === 0" :value="itemToAdd.bell_schedule">Загрузка...</option>
-              <option v-for="b in bells" :key="b.id" :value="b.id">{{ bellLabel(b) }}</option>
-            </select>
-          </div>
+        <LessonFormFields
+          v-model="itemToAdd"
+          :workloads="workloads"
+          :classrooms="classrooms"
+          :bells="bells"
+          :week-days="WEEK_DAYS"
+          inline
+        >
           <div class="col-md-1">
             <button class="btn btn-primary w-100"><i class="bi bi-plus-lg"></i></button>
           </div>
-        </div>
-        <div v-if="selectedWorkloadAdd" class="row g-3 mt-1">
-          <div class="col-md-4">
-            <label class="form-label text-muted small mb-0">Учитель</label>
-            <div class="form-control-plaintext py-0">{{ selectedWorkloadAdd.teacher_display }}</div>
-          </div>
-          <div class="col-md-4">
-            <label class="form-label text-muted small mb-0">Класс</label>
-            <div class="form-control-plaintext py-0">{{ selectedWorkloadAdd.study_group_display }}</div>
-          </div>
-          <div class="col-md-4">
-            <label class="form-label text-muted small mb-0">Предмет</label>
-            <div class="form-control-plaintext py-0">{{ selectedWorkloadAdd.subject_display }}</div>
-          </div>
-        </div>
+        </LessonFormFields>
       </FormCard>
     </template>
 
@@ -287,44 +230,13 @@ onBeforeMount(async () => {
 
     <template #modals>
       <EditModal id="editItemModal" title="Редактировать занятие" :loading="formLoading" @save="onUpdate">
-        <div class="mb-3">
-          <label class="form-label">День</label>
-          <select class="form-select" v-model="itemToEdit.week_day">
-            <option v-for="d in WEEK_DAYS" :key="d.value" :value="d.value">{{ d.label }}</option>
-          </select>
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Нагрузка</label>
-          <select class="form-select" v-model="itemToEdit.workload">
-            <option v-for="w in workloads" :key="w.id" :value="w.id">{{ workloadLabel(w) }}</option>
-          </select>
-          <div v-if="selectedWorkloadEdit" class="row g-3 mt-1">
-            <div class="col-md-4">
-              <label class="form-label text-muted small mb-0">Учитель</label>
-              <div class="form-control-plaintext py-0">{{ selectedWorkloadEdit.teacher_display }}</div>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label text-muted small mb-0">Класс</label>
-              <div class="form-control-plaintext py-0">{{ selectedWorkloadEdit.study_group_display }}</div>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label text-muted small mb-0">Предмет</label>
-              <div class="form-control-plaintext py-0">{{ selectedWorkloadEdit.subject_display }}</div>
-            </div>
-          </div>
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Кабинет</label>
-          <select class="form-select" v-model="itemToEdit.classroom">
-            <option v-for="c in classrooms" :key="c.id" :value="c.id">Каб. {{ c.number }}</option>
-          </select>
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Слот</label>
-          <select class="form-select" v-model="itemToEdit.bell_schedule">
-            <option v-for="b in bells" :key="b.id" :value="b.id">{{ bellLabel(b) }}</option>
-          </select>
-        </div>
+        <LessonFormFields
+          v-model="itemToEdit"
+          :workloads="workloads"
+          :classrooms="classrooms"
+          :bells="bells"
+          :week-days="WEEK_DAYS"
+        />
       </EditModal>
     </template>
   </CrudPage>

@@ -39,7 +39,7 @@ class Command(BaseCommand):
         groups = self._create_study_groups(users, study_years)
 
         self.stdout.write('Генерация M2M связей предмет-группы...')
-        self._create_subject_groups(subjects, groups, study_years)
+        self._create_subject_groups(subjects, groups)
 
         self.stdout.write('Генерация дисциплин учителей...')
         user_subjects = self._create_user_subjects(users, subjects)
@@ -69,35 +69,35 @@ class Command(BaseCommand):
         users.append(admin)
         existing_usernames.add('admin')
 
-        for role_value, prefix in [(Profile.Role.METHODIST, 'methodist')]:
-            is_male = random.choice([True, False])
-            last_name = fake.last_name_male() if is_male else fake.last_name_female()
-            first_name = fake.first_name_male() if is_male else fake.first_name_female()
-            patronymic = fake.middle_name_male() if is_male else fake.middle_name_female()
+        role_value, prefix = Profile.Role.METHODIST, 'methodist'
+        is_male = random.choice([True, False])
+        last_name = fake.last_name_male() if is_male else fake.last_name_female()
+        first_name = fake.first_name_male() if is_male else fake.first_name_female()
+        patronymic = fake.middle_name_male() if is_male else fake.middle_name_female()
 
-            fio = f"{last_name} {first_name} {patronymic}"
-            fio_translited = translit(fio, 'ru', reversed=True).lower()
-            fio_translited = re.sub(r"['\-]", "", fio_translited)
-            fio_translited = fio_translited.replace(" ", "_")
-            username = f"{prefix}_{fio_translited}"
+        fio = f"{last_name} {first_name} {patronymic}"
+        fio_translited = translit(fio, 'ru', reversed=True).lower()
+        fio_translited = re.sub(r"['\-]", "", fio_translited)
+        fio_translited = fio_translited.replace(" ", "_")
+        username = f"{prefix}_{fio_translited}"
 
-            while username in existing_usernames:
-                username = f"{prefix}_{fio_translited}_{random.randint(1000, 9999)}"
+        while username in existing_usernames:
+            username = f"{prefix}_{fio_translited}_{random.randint(1000, 9999)}"
 
-            existing_usernames.add(username)
+        existing_usernames.add(username)
 
-            user = User.objects.create_user(
-                username=username,
-                email=f"{username}@school.gosuslugi.ru",
-                first_name=first_name,
-                last_name=last_name,
-                password="password123"
-            )
-            user.profile.role = role_value
-            user.profile.patronymic_name = patronymic
-            user.profile.save()
-                
-            users.append(user)
+        user = User.objects.create_user(
+            username=username,
+            email=f"{username}@school.gosuslugi.ru",
+            first_name=first_name,
+            last_name=last_name,
+            password="password123"
+        )
+        user.profile.role = role_value
+        user.profile.patronymic_name = patronymic
+        user.profile.save()
+
+        users.append(user)
 
         for _ in tqdm(range(97)):
             is_male = random.choice([True, False])
@@ -166,7 +166,6 @@ class Command(BaseCommand):
         for title in subject_titles:
             subj = Subject.objects.create(
                 title=title,
-                type='classroom',
                 user=random.choice(users)
             )
             subjects.append(subj)
@@ -241,7 +240,7 @@ class Command(BaseCommand):
 
         return groups
 
-    def _create_subject_groups(self, subjects, groups, study_years):
+    def _create_subject_groups(self, subjects, groups):
         subject_ranges = {
             'Математика': (1, 6),
             'Русский язык': (1, 11),
@@ -281,7 +280,6 @@ class Command(BaseCommand):
 
     def _create_user_subjects(self, users, subjects):
         user_subjects = []
-        combos = set()
 
         for user in tqdm(users):
             profile = getattr(user, 'profile', None)
@@ -293,21 +291,14 @@ class Command(BaseCommand):
             chosen_subjects = random.sample(subjects, min(num_subjects, len(subjects)))
 
             for subject in chosen_subjects:
-                key = (user.id, subject.id)
-
-                if key in combos:
-                    continue
-
-                combos.add(key)
-
                 us = UserSubject.objects.create(
                     user=user,
                     subject=subject,
                     creator=user,
                 )
-                
+
                 user_subjects.append(us)
-        
+
         return user_subjects
 
 
@@ -355,7 +346,6 @@ class Command(BaseCommand):
 
     def _create_workloads(self, users, groups, user_subjects, study_years):
         workloads = []
-        combos = set()
         group_hours = {g.id: 0 for g in groups}
         max_weekly = {year.year: year.max_weekly_hours for year in study_years}
 
@@ -417,12 +407,6 @@ class Command(BaseCommand):
                     continue
 
                 teacher = random.choice(valid_teachers)
-                key = (group.id, subject.id, teacher.id)
-
-                if key in combos:
-                    continue
-
-                combos.add(key)
                 workload = Workload.objects.create(
                     hours_count=hours,
                     study_group=group,

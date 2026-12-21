@@ -34,8 +34,6 @@ onBeforeMount(async () => {
     @update:selected-user-id="selectedUserId = $event"
     @update:current-page="currentPage = $event"
   >
-    <template #form></template>
-
     <template #content>
       <div class="card shadow-sm border-0 overflow-hidden">
         <table class="table table-hover align-middle mb-0 bg-white">

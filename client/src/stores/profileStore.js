@@ -36,8 +36,6 @@ const useProfileStore = defineStore('profileStore', () => {
     }
 
     async function logout() {
-        otpActive.value = false;
-        hasOtpSetup.value = false;
         await axios.post("/api/profile/logout/")
         await fetchMe();
     }

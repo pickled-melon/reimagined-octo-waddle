@@ -12,14 +12,11 @@ class ProfileSerializer(serializers.ModelSerializer):
     role_display = serializers.CharField(source='get_role_display', read_only=True)
     username = serializers.CharField(source='user.username', read_only=True)
     user_display = serializers.SerializerMethodField()
-    first_name = serializers.CharField(source='user.first_name', required=False, allow_blank=True)
-    last_name = serializers.CharField(source='user.last_name', required=False, allow_blank=True)
 
     class Meta:
         model = Profile
         fields = [
-            'id', 'user', 'username', 'user_display', 'last_name', 'first_name',
-            'patronymic_name', 'role', 'role_display',
+            'id', 'user', 'username', 'user_display', 'role_display',
         ]
         read_only_fields = ['user']
 
@@ -54,8 +51,6 @@ class ClassroomSerializer(serializers.ModelSerializer):
         weekly = self.get_weekly_lessons(obj)
         max_daily_slots = BellSchedule.objects.values('start_time').distinct().count() or 7
         total = max_daily_slots * 6
-        if not total:
-            return 0
         return round(weekly / total * 100, 1)
 
     def get_teachers_count(self, obj):
@@ -237,7 +232,7 @@ class StudyGroupSerializer(serializers.ModelSerializer):
 
     def get_load_percent(self, obj):
         hours = self.get_total_hours(obj)
-        max_h = obj.study_year.max_weekly_hours if obj.study_year else 0
+        max_h = obj.study_year.max_weekly_hours
         if not max_h:
             return 0
         return round(hours / max_h * 100, 1)
@@ -287,9 +282,6 @@ class LessonSerializer(serializers.ModelSerializer):
     teacher_display = serializers.SerializerMethodField()
     week_day_display = serializers.CharField(source='get_week_day_display', read_only=True)
     user_display = serializers.SerializerMethodField()
-    teacher_id = serializers.IntegerField(source='workload.teacher_id', read_only=True)
-    study_group_id = serializers.IntegerField(source='workload.study_group_id', read_only=True)
-    subject_id = serializers.IntegerField(source='workload.subject_id', read_only=True)
     study_group_display = serializers.CharField(source='workload.study_group.name', read_only=True)
     subject_display = serializers.CharField(source='workload.subject.title', read_only=True)
 
@@ -299,25 +291,17 @@ class LessonSerializer(serializers.ModelSerializer):
             'id', 'week_day', 'week_day_display', 'workload', 'classroom',
             'bell_schedule', 'workload_display', 'teacher_display', 'classroom_display',
             'bell_schedule_display', 'user', 'user_display',
-            'teacher_id', 'study_group_id', 'subject_id', 'study_group_display', 'subject_display',
+            'study_group_display', 'subject_display',
         ]
 
     def get_user_display(self, obj):
         return user_full_name(obj.user)
 
     def get_workload_display(self, obj):
-        workload = obj.workload
-        if workload is None:
-            return '-'
-        return f"{workload.study_group.name} - {workload.subject.title}"
+        return f"{obj.workload.study_group.name} - {obj.workload.subject.title}"
 
     def get_teacher_display(self, obj):
-        if obj.workload is None:
-            return '-'
         return user_full_name(obj.workload.teacher)
 
     def get_bell_schedule_display(self, obj):
-        bell = obj.bell_schedule
-        if bell is None:
-            return '-'
-        return f"{bell.lesson_number}-й урок"
+        return f"{obj.bell_schedule.lesson_number}-й урок"

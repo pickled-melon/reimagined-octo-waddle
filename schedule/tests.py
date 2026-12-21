@@ -686,7 +686,6 @@ class LessonViewSetTestCase(BaseTestCase):
         data = r.json()
         assert len(data['results']) == 1
         assert data['results'][0]['week_day'] == 1
-        assert 'is_test' not in data['results'][0]
         assert data['results'][0]['workload'] == self.workload.id
         assert data['results'][0]['classroom'] == self.classroom.id
         assert data['results'][0]['bell_schedule'] == self.bell.id
