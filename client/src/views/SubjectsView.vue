@@ -156,6 +156,9 @@ onBeforeMount(async () => {
             </tr>
           </thead>
           <tbody>
+            <tr v-if="items.length === 0">
+              <td colspan="7" class="text-center text-muted py-4">Дисциплин пока нет</td>
+            </tr>
             <tr v-for="item in items" :key="item.id">
               <td class="fw-semibold">{{ item.title }}</td>
               <td>

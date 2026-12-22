@@ -114,6 +114,9 @@ onBeforeMount(async () => {
             </tr>
           </thead>
           <tbody>
+            <tr v-if="items.length === 0">
+              <td colspan="5" class="text-center text-muted py-4">Оценок трудности пока нет</td>
+            </tr>
             <tr v-for="item in items" :key="item.id">
               <td class="fw-semibold">{{ item.study_year_display }} класс</td>
               <td>{{ item.subject_display }}</td>

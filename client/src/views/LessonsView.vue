@@ -201,6 +201,9 @@ onBeforeMount(async () => {
             </tr>
           </thead>
           <tbody>
+            <tr v-if="items.length === 0">
+              <td colspan="8" class="text-center text-muted py-4">Занятий пока нет</td>
+            </tr>
             <tr v-for="item in items" :key="item.id">
               <td class="fw-semibold">{{ item.week_day_display }}</td>
               <td>{{ item.bell_schedule_display }}</td>

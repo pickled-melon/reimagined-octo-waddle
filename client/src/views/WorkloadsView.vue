@@ -202,6 +202,9 @@ onBeforeMount(async () => {
             </tr>
           </thead>
           <tbody>
+            <tr v-if="items.length === 0">
+              <td colspan="6" class="text-center text-muted py-4">Нагрузок пока нет</td>
+            </tr>
             <tr v-for="item in items" :key="item.id">
               <td>
                 <span><strong>{{ item.distributed_lessons }} ч.</strong> / {{ item.hours_count }} ч.</span>
