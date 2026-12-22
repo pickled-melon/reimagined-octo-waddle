@@ -1,7 +1,5 @@
 <script setup>
 import { ref, computed, onBeforeMount } from 'vue';
-import { storeToRefs } from 'pinia';
-import useProfileStore from '@/stores/profileStore';
 import { useCrud } from '@/composables/useCrud';
 import { getAll } from '@/api';
 import CrudPage from '@/components/CrudPage.vue';
@@ -10,15 +8,9 @@ import EditModal from '@/components/EditModal.vue';
 
 const {
   items, totalCount, currentPage, pageSize, stats, filters,
-  users, selectedUserId, isSuperuser, fetchUsers, fetchData, fetchStats,
+  users, selectedUserId, canManage, fetchUsers, fetchData, fetchStats,
   createItem, updateItem, onRemove
 } = useCrud('/api/workloads/');
-
-const { userRole } = storeToRefs(useProfileStore());
-
-const canExport = computed(() =>
-  isSuperuser.value || userRole.value === 1
-);
 
 const exportUrl = computed(() => {
   const params = new URLSearchParams();
@@ -115,7 +107,7 @@ onBeforeMount(async () => {
   >
     <template #header-actions>
       <a
-        v-if="canExport"
+        v-if="canManage"
         :href="exportUrl"
         target="_blank"
         rel="noopener"
@@ -214,12 +206,14 @@ onBeforeMount(async () => {
               <td>{{ item.subject_display }}</td>
               <td class="text-muted">{{ item.user_display }}</td>
               <td class="text-end">
-                <button class="btn btn-sm btn-outline-primary me-1" @click="onEditClick(item)" data-bs-toggle="modal" data-bs-target="#editItemModal">
-                  <i class="bi bi-pencil"></i>
-                </button>
-                <button class="btn btn-sm btn-outline-danger" @click="onDeleteWorkload(item)">
-                  <i class="bi bi-trash"></i>
-                </button>
+                <template v-if="canManage">
+                  <button class="btn btn-sm btn-outline-primary me-1" @click="onEditClick(item)" data-bs-toggle="modal" data-bs-target="#editItemModal">
+                    <i class="bi bi-pencil"></i>
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger" @click="onDeleteWorkload(item)">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </template>
               </td>
             </tr>
           </tbody>

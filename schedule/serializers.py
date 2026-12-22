@@ -53,6 +53,12 @@ class ClassroomSerializer(serializers.ModelSerializer):
         weekly = self.get_weekly_lessons(obj)
         return round(weekly / (self._max_daily_slots * 6) * 100, 1)
 
+    def get_daily_load(self, obj):
+            by_day = {}
+            for lesson in obj.lessons.all():
+                by_day[lesson.week_day] = by_day.get(lesson.week_day, 0) + 1
+            return {str(day): by_day.get(day, 0) for day in range(1, 7)}
+
     def get_teachers_count(self, obj):
         return getattr(obj, 'teachers_count', 0)
 
@@ -62,11 +68,6 @@ class ClassroomSerializer(serializers.ModelSerializer):
     def get_subjects_count(self, obj):
         return getattr(obj, 'subjects_count', 0)
 
-    def get_daily_load(self, obj):
-        by_day = {}
-        for lesson in obj.lessons.all():
-            by_day[lesson.week_day] = by_day.get(lesson.week_day, 0) + 1
-        return {str(day): by_day.get(day, 0) for day in range(1, 7)}
 
 
 class SubjectPictureSerializer(serializers.ModelSerializer):

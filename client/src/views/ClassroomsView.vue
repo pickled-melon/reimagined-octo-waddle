@@ -9,7 +9,7 @@ import ClassroomCard from '@/components/ClassroomCard.vue';
 
 const {
   items, totalCount, currentPage, pageSize, stats,
-  users, selectedUserId, fetchUsers, fetchData, fetchStats,
+  users, selectedUserId, canManage, fetchUsers, fetchData, fetchStats,
   createItem, updateItem, onRemove
 } = useCrud('/api/classrooms/');
 
@@ -136,6 +136,7 @@ onBeforeMount(async () => {
         <div v-for="item in items" :key="item.id" class="col-sm-6 col-md-4 col-xl-3">
           <ClassroomCard
             :item="item"
+            :can-manage="canManage"
             @edit="onClassroomEditClick"
             @remove="onDeleteClassroom"
             @show-picture="onShowPicture"

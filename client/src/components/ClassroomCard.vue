@@ -2,7 +2,8 @@
 import ClassroomLoadChart from '@/components/ClassroomLoadChart.vue';
 
 defineProps({
-  item: { type: Object, required: true }
+  item: { type: Object, required: true },
+  canManage: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['edit', 'remove', 'show-picture']);
@@ -52,7 +53,7 @@ const emit = defineEmits(['edit', 'remove', 'show-picture']);
         <ClassroomLoadChart :daily-load="item.daily_load" />
       </div>
     </div>
-    <div class="card-footer bg-white border-top-0 d-flex justify-content-end gap-2 pb-3">
+    <div v-if="canManage" class="card-footer bg-white border-top-0 d-flex justify-content-end gap-2 pb-3">
       <button class="btn btn-sm btn-outline-primary" @click="emit('edit', item)" data-bs-toggle="modal" data-bs-target="#editClassroomModal">
         <i class="bi bi-pencil"></i>
       </button>

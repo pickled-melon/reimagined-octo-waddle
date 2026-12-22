@@ -213,12 +213,14 @@ onBeforeMount(async () => {
               <td>Каб. {{ item.classroom_display }}</td>
               <td class="text-muted">{{ item.user_display }}</td>
               <td class="text-end">
-                <button class="btn btn-sm btn-outline-primary me-1" @click="onEditClick(item)" data-bs-toggle="modal" data-bs-target="#editItemModal">
-                  <i class="bi bi-pencil"></i>
-                </button>
-                <button class="btn btn-sm btn-outline-danger" @click="onDeleteLesson(item)">
-                  <i class="bi bi-trash"></i>
-                </button>
+                <template v-if="canManage">
+                  <button class="btn btn-sm btn-outline-primary me-1" @click="onEditClick(item)" data-bs-toggle="modal" data-bs-target="#editItemModal">
+                    <i class="bi bi-pencil"></i>
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger" @click="onDeleteLesson(item)">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </template>
               </td>
             </tr>
           </tbody>

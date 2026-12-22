@@ -5,6 +5,7 @@ import axios from 'axios';
 const props = defineProps({
   subject: { type: Object, default: () => ({}) },
   pictures: { type: Array, default: () => [] },
+  canManage: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['refresh', 'show-picture']);
@@ -54,21 +55,23 @@ watch(() => props.subject, resetInput);
           <div v-else class="d-flex gap-3 flex-wrap mb-4">
             <div v-for="pic in pictures" :key="pic.id" class="position-relative">
               <img :src="pic.image" class="rounded shadow-sm" style="max-height: 120px; cursor: pointer;" alt="" @click="emit('show-picture', pic.image)" data-bs-toggle="modal" data-bs-target="#viewPictureModal">
-              <button type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1 rounded-circle" @click="onRemovePicture(pic)">
+              <button v-if="canManage" type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1 rounded-circle" @click="onRemovePicture(pic)">
                 <i class="bi bi-x"></i>
               </button>
             </div>
           </div>
-          <hr>
-          <label class="form-label fw-semibold">Добавить фотографии</label>
-          <input class="form-control mb-2" type="file" accept="image/*" multiple ref="pictureInput" @change="onFilesChange" />
-          <div v-if="pendingUrls.length" class="d-flex gap-2 flex-wrap mt-3">
-            <img v-for="(url, i) in pendingUrls" :key="i" :src="url" class="rounded shadow-sm" style="max-height: 80px;" alt="">
-          </div>
+          <template v-if="canManage">
+            <hr>
+            <label class="form-label fw-semibold">Добавить фотографии</label>
+            <input class="form-control mb-2" type="file" accept="image/*" multiple ref="pictureInput" @change="onFilesChange" />
+            <div v-if="pendingUrls.length" class="d-flex gap-2 flex-wrap mt-3">
+              <img v-for="(url, i) in pendingUrls" :key="i" :src="url" class="rounded shadow-sm" style="max-height: 80px;" alt="">
+            </div>
+          </template>
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
-          <button type="button" class="btn btn-primary" @click="onUpload" :disabled="!pendingUrls.length">
+          <button v-if="canManage" type="button" class="btn btn-primary" @click="onUpload" :disabled="!pendingUrls.length">
             <i class="bi bi-upload me-1"></i>Загрузить
           </button>
         </div>

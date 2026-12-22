@@ -10,7 +10,7 @@ import ImagePreviewModal from '@/components/ImagePreviewModal.vue';
 
 const {
   items, totalCount, currentPage, pageSize, stats,
-  users, selectedUserId, fetchUsers, fetchData, fetchStats,
+  users, selectedUserId, canManage, fetchUsers, fetchData, fetchStats,
   createItem, updateItem, onRemove
 } = useCrud('/api/subjects/');
 
@@ -182,12 +182,14 @@ onBeforeMount(async () => {
                 <button class="btn btn-sm btn-outline-secondary me-1" @click="onAlbumEditClick(item)" data-bs-toggle="modal" data-bs-target="#albumModal" title="Альбом">
                   <i class="bi bi-images"></i>
                 </button>
-                <button class="btn btn-sm btn-outline-primary me-1" @click="onSubjectEditClick(item)" data-bs-toggle="modal" data-bs-target="#editSubjectModal">
-                  <i class="bi bi-pencil"></i>
-                </button>
-                <button class="btn btn-sm btn-outline-danger" @click="onDeleteSubject(item)">
-                  <i class="bi bi-trash"></i>
-                </button>
+                <template v-if="canManage">
+                  <button class="btn btn-sm btn-outline-primary me-1" @click="onSubjectEditClick(item)" data-bs-toggle="modal" data-bs-target="#editSubjectModal">
+                    <i class="bi bi-pencil"></i>
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger" @click="onDeleteSubject(item)">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </template>
               </td>
             </tr>
           </tbody>
@@ -218,6 +220,7 @@ onBeforeMount(async () => {
       <SubjectAlbumModal
         :subject="albumSubject"
         :pictures="albumPictures"
+        :can-manage="canManage"
         @refresh="refreshAlbum"
         @show-picture="onShowPicture"
       />

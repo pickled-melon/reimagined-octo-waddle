@@ -7,7 +7,7 @@ import EditModal from '@/components/EditModal.vue';
 
 const {
   items, totalCount, currentPage, pageSize, stats,
-  users, selectedUserId, fetchUsers, fetchData, fetchStats,
+  users, selectedUserId, canManage, fetchUsers, fetchData, fetchStats,
   createItem, updateItem, onRemove
 } = useCrud('/api/study-years/');
 
@@ -113,12 +113,14 @@ onBeforeMount(async () => {
               <td><strong>{{ item.max_daily_hours }}</strong> ч.</td>
               <td class="text-muted">{{ item.user_display }}</td>
               <td class="text-end">
-                <button class="btn btn-sm btn-outline-primary me-1" @click="onStudyYearEditClick(item)" data-bs-toggle="modal" data-bs-target="#editStudyYearModal">
-                  <i class="bi bi-pencil"></i>
-                </button>
-                <button class="btn btn-sm btn-outline-danger" @click="onDeleteYear(item)">
-                  <i class="bi bi-trash"></i>
-                </button>
+                <template v-if="canManage">
+                  <button class="btn btn-sm btn-outline-primary me-1" @click="onStudyYearEditClick(item)" data-bs-toggle="modal" data-bs-target="#editStudyYearModal">
+                    <i class="bi bi-pencil"></i>
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger" @click="onDeleteYear(item)">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </template>
               </td>
             </tr>
           </tbody>
