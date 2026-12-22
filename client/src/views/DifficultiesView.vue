@@ -20,7 +20,6 @@ const difficultyStatsConfig = [
 
 const subjects = ref([]);
 const studyYears = ref([]);
-const formLoading = ref(true);
 const itemToAdd = ref({});
 const itemToEdit = ref({});
 
@@ -29,7 +28,6 @@ async function loadOptions() {
     getAll('/api/subjects/'),
     getAll('/api/study-years/'),
   ]);
-  formLoading.value = false;
 }
 
 async function onAdd() {
@@ -55,7 +53,7 @@ async function onDeleteDifficulty(item) {
 
 onBeforeMount(async () => {
   await fetchUsers();
-  await loadOptions().catch(() => { formLoading.value = false; });
+  await loadOptions().catch(() => {});
   await fetchData(1);
   await fetchStats();
 });
@@ -136,7 +134,7 @@ onBeforeMount(async () => {
     </template>
 
     <template #modals>
-      <EditModal id="editItemModal" title="Редактировать" :loading="formLoading" @save="onUpdate">
+      <EditModal id="editItemModal" title="Редактировать" @save="onUpdate">
         <div class="mb-3">
           <label class="form-label">Год обучения</label>
           <select class="form-select" v-model="itemToEdit.study_year">

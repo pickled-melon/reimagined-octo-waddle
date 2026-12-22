@@ -22,7 +22,6 @@ const subjectStatsConfig = [
 
 const classrooms = ref([]);
 const groups = ref([]);
-const formLoading = ref(true);
 const subjectToAdd = ref({ classrooms: [], groups: [] });
 const subjectToEdit = ref({ classrooms: [], groups: [] });
 
@@ -94,9 +93,7 @@ onBeforeMount(async () => {
   await Promise.all([
     getAll('/api/classrooms/').then(data => { classrooms.value = data; }),
     getAll('/api/study-groups/').then(data => { groups.value = data; }),
-  ]).finally(() => {
-    formLoading.value = false;
-  });
+  ]);
   await fetchData(1);
   await fetchStats();
 });
@@ -196,7 +193,7 @@ onBeforeMount(async () => {
     </template>
 
     <template #modals>
-      <EditModal id="editSubjectModal" title="Редактировать дисциплину" :loading="formLoading" @save="onUpdateSubject">
+      <EditModal id="editSubjectModal" title="Редактировать дисциплину" @save="onUpdateSubject">
         <div class="mb-3">
           <label class="form-label">Название</label>
           <input class="form-control" v-model="subjectToEdit.title" />

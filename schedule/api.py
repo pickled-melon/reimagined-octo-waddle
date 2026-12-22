@@ -5,7 +5,7 @@ from django.contrib.auth import authenticate
 from django.contrib.auth import login as django_login
 from django.contrib.auth import logout as django_logout
 from django.contrib.auth.models import User
-from django.db.models import Avg, Count, Max, Min, Sum
+from django.db.models import Avg, Count, F, Max, Min, Prefetch, Q, Sum
 from django.db.models.deletion import ProtectedError
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
@@ -165,7 +165,7 @@ class ClassroomViewSet(
     mixins.ListModelMixin,
     viewsets.GenericViewSet,
 ):
-    queryset = Classroom.objects.all().order_by('id')
+    queryset = Classroom.objects.select_related('user__profile').prefetch_related('lessons').all().order_by('id')
     serializer_class = ClassroomSerializer
     permission_classes = [IsAuthenticated, IsPrivilegedOrTeacher]
 
@@ -183,7 +183,10 @@ class ClassroomViewSet(
 
             if user_id:
                 qs = qs.filter(user_id=user_id)
-        
+
+        if self.action == 'get_stats':
+            return qs
+
         return qs.annotate(
             weekly_lessons=Count('lessons', distinct=True),
             teachers_count=Count('lessons__workload__teacher', distinct=True),
@@ -220,7 +223,10 @@ class SubjectViewSet(
     mixins.ListModelMixin,
     viewsets.GenericViewSet,
 ):
-    queryset = Subject.objects.prefetch_related('classrooms', 'groups', 'pictures').all().order_by('id')
+    queryset = Subject.objects.select_related('user__profile').prefetch_related(
+        'classrooms', 'groups', 'workloads', 'difficulties',
+        Prefetch('pictures', queryset=SubjectPicture.objects.select_related('user__profile')),
+    ).all().order_by('id')
     serializer_class = SubjectSerializer
     permission_classes = [IsAuthenticated, IsPrivilegedOrTeacher]
 
@@ -266,7 +272,7 @@ class SubjectPictureViewSet(
     mixins.ListModelMixin,
     viewsets.GenericViewSet,
 ):
-    queryset = SubjectPicture.objects.select_related('subject').all().order_by('id')
+    queryset = SubjectPicture.objects.select_related('subject', 'user__profile').all().order_by('id')
     serializer_class = SubjectPictureSerializer
     permission_classes = [IsAuthenticated, IsPrivilegedOrTeacher]
 
@@ -304,7 +310,9 @@ class StudyYearViewSet(
     mixins.ListModelMixin,
     viewsets.GenericViewSet,
 ):
-    queryset = StudyYear.objects.all().order_by('id')
+    queryset = StudyYear.objects.select_related('user__profile').prefetch_related(
+        'groups', 'difficulties'
+    ).all().order_by('id')
     serializer_class = StudyYearSerializer
     permission_classes = [IsAuthenticated, IsPrivilegedOrTeacher]
 
@@ -354,7 +362,7 @@ class BellScheduleViewSet(
     mixins.ListModelMixin,
     viewsets.GenericViewSet,
 ):
-    queryset = BellSchedule.objects.all().order_by('id')
+    queryset = BellSchedule.objects.select_related('user__profile').all().order_by('id')
     serializer_class = BellScheduleSerializer
     permission_classes = [IsAuthenticated, IsPrivilegedOrTeacher]
 
@@ -370,6 +378,8 @@ class BellScheduleViewSet(
             user_id = self.request.query_params.get('user')
             if user_id:
                 qs = qs.filter(user_id=user_id)
+        if self.action == 'get_stats':
+            return qs
         return qs.annotate(lessons_count=Count('lessons', distinct=True))
 
     def perform_create(self, serializer):
@@ -382,7 +392,7 @@ class BellScheduleViewSet(
     def get_stats(self, request, *args, **kwargs):
         qs = self.get_queryset()
         count = qs.count()
-        total_lessons = Lesson.objects.filter(bell_schedule__in=qs).count()
+        total_lessons = Lesson.objects.filter(bell_schedule__in=qs.values('pk')).count()
         unique_times = qs.order_by().values('start_time').distinct().count()
         avg_lessons_per_slot = round(total_lessons / unique_times, 1) if unique_times else 0
         durations = [
@@ -407,7 +417,9 @@ class UserSubjectViewSet(
     mixins.ListModelMixin,
     viewsets.GenericViewSet,
 ):
-    queryset = UserSubject.objects.select_related('user', 'subject').all().order_by('id')
+    queryset = UserSubject.objects.select_related(
+        'user__profile', 'creator__profile', 'subject'
+    ).all().order_by('id')
     serializer_class = UserSubjectSerializer
     permission_classes = [IsAuthenticated, IsPrivilegedOrTeacher]
 
@@ -423,7 +435,17 @@ class UserSubjectViewSet(
             user_id = self.request.query_params.get('user')
             if user_id:
                 qs = qs.filter(creator_id=user_id)
-        return qs
+        if self.action == 'get_stats':
+            return qs
+        subject_match = Q(user__workloads__subject_id=F('subject_id'))
+        return qs.annotate(
+            assigned_hours=Sum(
+                'user__workloads__hours_count', filter=subject_match
+            ),
+            assigned_groups=Count(
+                'user__workloads__study_group', filter=subject_match, distinct=True
+            ),
+        )
 
     def perform_create(self, serializer):
         serializer.save(creator=self.request.user)
@@ -455,7 +477,7 @@ class DifficultyViewSet(
     mixins.ListModelMixin,
     viewsets.GenericViewSet,
 ):
-    queryset = Difficulty.objects.select_related('study_year', 'subject').all().order_by('id')
+    queryset = Difficulty.objects.select_related('study_year', 'subject', 'user__profile').all().order_by('id')
     serializer_class = DifficultySerializer
     permission_classes = [IsAuthenticated, IsPrivilegedOrTeacher]
 
@@ -501,7 +523,9 @@ class StudyGroupViewSet(
     mixins.ListModelMixin,
     viewsets.GenericViewSet,
 ):
-    queryset = StudyGroup.objects.select_related('study_year').all().order_by('id')
+    queryset = StudyGroup.objects.select_related('study_year', 'user__profile').prefetch_related(
+        'workloads'
+    ).all().order_by('id')
     serializer_class = StudyGroupSerializer
     permission_classes = [IsAuthenticated, IsPrivilegedOrTeacher]
 
@@ -545,7 +569,9 @@ class WorkloadViewSet(
     mixins.ListModelMixin,
     viewsets.GenericViewSet,
 ):
-    queryset = Workload.objects.select_related('study_group', 'teacher', 'subject').all().order_by('id')
+    queryset = Workload.objects.select_related(
+        'study_group', 'teacher__profile', 'subject', 'user__profile'
+    ).all().order_by('id')
     serializer_class = WorkloadSerializer
     permission_classes = [IsAuthenticated, IsPrivilegedOrTeacher]
 
@@ -574,6 +600,8 @@ class WorkloadViewSet(
         if group and group.isdigit():
             qs = qs.filter(study_group_id=int(group))
 
+        if self.action == 'get_stats':
+            return qs
         return qs.annotate(distributed_lessons=Count('lessons', distinct=True))
 
     def perform_create(self, serializer):
@@ -586,7 +614,7 @@ class WorkloadViewSet(
     def get_stats(self, request, *args, **kwargs):
         qs = self.get_queryset()
         total_planned = qs.aggregate(total=Sum('hours_count'))['total'] or 0
-        total_distributed = Lesson.objects.filter(workload__in=qs).count()
+        total_distributed = Lesson.objects.filter(workload__in=qs.values('pk')).count()
         stats = {
             'count': qs.count(),
             'planned': total_planned,
@@ -601,11 +629,7 @@ class WorkloadViewSet(
         permission_classes=[IsAuthenticated, CanModify],
     )
     def export(self, request):
-        qs = self.get_queryset().select_related(
-            'study_group',
-            'teacher__profile',
-            'subject',
-        )
+        qs = self.get_queryset()
         headers = ['Группа', 'Учитель', 'Дисциплина', 'Часов по плану', 'Распределено', 'Остаток']
         rows = []
         for workload in qs:
@@ -631,10 +655,11 @@ class LessonViewSet(
 ):
     queryset = Lesson.objects.select_related(
         'workload__study_group',
-        'workload__teacher',
+        'workload__teacher__profile',
         'workload__subject',
         'classroom',
         'bell_schedule',
+        'user__profile',
     ).all().order_by('id')
     serializer_class = LessonSerializer
     permission_classes = [IsAuthenticated, IsPrivilegedOrTeacher]
@@ -688,13 +713,7 @@ class LessonViewSet(
         permission_classes=[IsAuthenticated, CanModify],
     )
     def export(self, request):
-        qs = self.get_queryset().select_related(
-            'workload__study_group',
-            'workload__subject',
-            'workload__teacher__profile',
-            'classroom',
-            'bell_schedule',
-        )
+        qs = self.get_queryset()
         headers = ['День недели', '№ урока', 'Время', 'Группа', 'Предмет', 'Учитель', 'Кабинет']
         week_days = dict(Lesson.WEEK_DAYS)
         rows = []

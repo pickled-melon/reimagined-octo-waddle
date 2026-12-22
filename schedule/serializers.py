@@ -1,4 +1,4 @@
-from django.db.models import Avg, Count, Sum
+from django.db.models import Count, Sum
 from rest_framework import serializers
 
 from schedule.models import (
@@ -21,7 +21,7 @@ class ProfileSerializer(serializers.ModelSerializer):
         read_only_fields = ['user']
 
     def get_user_display(self, obj):
-        return user_full_name(obj.user)
+        return user_full_name(obj.user, obj)
 
 
 class ClassroomSerializer(serializers.ModelSerializer):
@@ -48,10 +48,10 @@ class ClassroomSerializer(serializers.ModelSerializer):
         return getattr(obj, 'weekly_lessons', 0)
 
     def get_utilization_percent(self, obj):
+        if not hasattr(self, '_max_daily_slots'):
+            self._max_daily_slots = BellSchedule.objects.values('start_time').distinct().count() or 7
         weekly = self.get_weekly_lessons(obj)
-        max_daily_slots = BellSchedule.objects.values('start_time').distinct().count() or 7
-        total = max_daily_slots * 6
-        return round(weekly / total * 100, 1)
+        return round(weekly / (self._max_daily_slots * 6) * 100, 1)
 
     def get_teachers_count(self, obj):
         return getattr(obj, 'teachers_count', 0)
@@ -63,8 +63,9 @@ class ClassroomSerializer(serializers.ModelSerializer):
         return getattr(obj, 'subjects_count', 0)
 
     def get_daily_load(self, obj):
-        rows = Lesson.objects.filter(classroom=obj).values('week_day').annotate(count=Count('id'))
-        by_day = {row['week_day']: row['count'] for row in rows}
+        by_day = {}
+        for lesson in obj.lessons.all():
+            by_day[lesson.week_day] = by_day.get(lesson.week_day, 0) + 1
         return {str(day): by_day.get(day, 0) for day in range(1, 7)}
 
 
@@ -98,11 +99,11 @@ class SubjectSerializer(serializers.ModelSerializer):
         return user_full_name(obj.user)
 
     def get_total_hours(self, obj):
-        return obj.workloads.aggregate(total=Sum('hours_count'))['total'] or 0
+        return sum(w.hours_count for w in obj.workloads.all())
 
     def get_avg_difficulty(self, obj):
-        avg = obj.difficulties.aggregate(avg=Avg('points'))['avg']
-        return round(avg, 1) if avg else 0
+        points = [d.points for d in obj.difficulties.all()]
+        return round(sum(points) / len(points), 1) if points else 0
 
     def get_classrooms_count(self, obj):
         return obj.classrooms.count()
@@ -126,15 +127,17 @@ class StudyYearSerializer(serializers.ModelSerializer):
         return user_full_name(obj.user)
 
     def get_groups_count(self, obj):
-        return obj.groups.count()
+        return len(obj.groups.all())
 
     def get_avg_students(self, obj):
-        avg = obj.groups.aggregate(avg=Avg('students_count'))['avg']
-        return round(avg) if avg else 0
+        groups = obj.groups.all()
+        if not groups:
+            return 0
+        return round(sum(g.students_count for g in groups) / len(groups))
 
     def get_avg_difficulty(self, obj):
-        avg = obj.difficulties.aggregate(avg=Avg('points'))['avg']
-        return round(avg, 1) if avg else 0
+        points = [d.points for d in obj.difficulties.all()]
+        return round(sum(points) / len(points), 1) if points else 0
 
 
 class BellScheduleSerializer(serializers.ModelSerializer):
@@ -180,6 +183,8 @@ class UserSubjectSerializer(serializers.ModelSerializer):
         return user_full_name(obj.creator)
 
     def get_assigned_hours(self, obj):
+        if hasattr(obj, 'assigned_hours'):
+            return obj.assigned_hours or 0
         total = Workload.objects.filter(
             teacher_id=obj.user_id,
             subject_id=obj.subject_id,
@@ -187,6 +192,8 @@ class UserSubjectSerializer(serializers.ModelSerializer):
         return total or 0
 
     def get_assigned_groups(self, obj):
+        if hasattr(obj, 'assigned_groups'):
+            return obj.assigned_groups
         return Workload.objects.filter(
             teacher_id=obj.user_id,
             subject_id=obj.subject_id,
@@ -243,7 +250,7 @@ class StudyGroupSerializer(serializers.ModelSerializer):
         return user_full_name(obj.user)
 
     def get_total_hours(self, obj):
-        return obj.workloads.aggregate(total=Sum('hours_count'))['total'] or 0
+        return sum(w.hours_count for w in obj.workloads.all())
 
     def get_load_percent(self, obj):
         hours = self.get_total_hours(obj)   

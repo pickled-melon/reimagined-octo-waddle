@@ -22,7 +22,7 @@ entity "Profile" as profile {
     * id : bigint <<PK>>
     user_id : bigint <<FK, UQ>>
     --
-    patronymic_name : varchar(100)
+    * patronymic_name : varchar(100)
     * role : integer
     totp_key : text
 }
@@ -41,9 +41,9 @@ entity "StudyGroup" as group {
     * study_year_id : bigint <<FK, UQ, PROTECT>>
     user_id : bigint <<FK>>
     --
-    name : varchar(50) <<UQ>>
+    * name : varchar(50) <<UQ>>
     * students_count : integer
-    letter : varchar(1)
+    * letter : varchar(1)
     enrollment_year : smallint
 }
 
@@ -125,7 +125,7 @@ entity "SubjectClassroom" as subject_classroom {
 entity "SubjectGroup" as subject_group {
     * id : bigint <<PK>>
     * subject_id : bigint <<FK, UQ>>
-    * study_group_id : bigint <<FK, UQ>>
+    * studygroup_id : bigint <<FK, UQ>>
 }
 
 user |o--o| profile

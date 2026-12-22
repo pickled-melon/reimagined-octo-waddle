@@ -21,7 +21,6 @@ const userSubjectStatsConfig = [
 
 const subjects = ref([]);
 const profiles = ref([]);
-const formLoading = ref(true);
 const itemToAdd = ref({});
 const itemToEdit = ref({});
 
@@ -50,9 +49,7 @@ onBeforeMount(async () => {
   await Promise.all([
     getAll('/api/profile/').then(data => { profiles.value = data; }),
     getAll('/api/subjects/').then(data => { subjects.value = data; }),
-  ]).finally(() => {
-    formLoading.value = false;
-  });
+  ]);
   await fetchData(1);
   await fetchStats();
 });
@@ -134,7 +131,7 @@ onBeforeMount(async () => {
     </template>
 
     <template #modals>
-      <EditModal id="editItemModal" title="Редактировать" :loading="formLoading" @save="onUpdate">
+      <EditModal id="editItemModal" title="Редактировать" @save="onUpdate">
         <div class="mb-3">
           <label class="form-label">Учитель</label>
           <select class="form-select" v-model="itemToEdit.user">

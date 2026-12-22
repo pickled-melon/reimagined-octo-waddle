@@ -1,10 +1,11 @@
 from datetime import date, datetime
 
 
-def user_full_name(user):
+def user_full_name(user, profile=None):
     if user is None:
         return '-'
-    profile = getattr(user, 'profile', None)
+    if profile is None:
+        profile = getattr(user, 'profile', None)
     patronymic = profile.patronymic_name if profile else ''
     parts = [user.last_name, user.first_name, patronymic]
     full = ' '.join(p for p in parts if p).strip()

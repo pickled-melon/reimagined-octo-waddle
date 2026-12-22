@@ -46,7 +46,6 @@ const workloadStatsConfig = [
 const subjects = ref([]);
 const groups = ref([]);
 const profiles = ref([]);
-const formLoading = ref(true);
 const itemToAdd = ref({});
 const itemToEdit = ref({});
 
@@ -94,9 +93,7 @@ onBeforeMount(async () => {
     getAll('/api/study-groups/').then(data => { groups.value = data; }),
     getAll('/api/profile/').then(data => { profiles.value = data; }),
     getAll('/api/subjects/').then(data => { subjects.value = data; }),
-  ]).finally(() => {
-    formLoading.value = false;
-  });
+  ]);
   await fetchData(1);
   await fetchStats();
 });
@@ -228,7 +225,7 @@ onBeforeMount(async () => {
     </template>
 
     <template #modals>
-      <EditModal id="editItemModal" title="Редактировать нагрузку" :loading="formLoading" @save="onUpdate">
+      <EditModal id="editItemModal" title="Редактировать нагрузку" @save="onUpdate">
         <div class="mb-3">
           <label class="form-label">Часы</label>
           <input type="number" class="form-control" v-model="itemToEdit.hours_count" />

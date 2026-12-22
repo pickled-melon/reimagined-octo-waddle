@@ -55,7 +55,6 @@ const bells = ref([]);
 const profiles = ref([]);
 const groups = ref([]);
 const subjects = ref([]);
-const formLoading = ref(true);
 const itemToAdd = ref({});
 const itemToEdit = ref({});
 
@@ -88,19 +87,15 @@ async function onDeleteLesson(item) {
 
 onBeforeMount(async () => {
   await fetchUsers();
-  try {
-    [workloads.value, classrooms.value, bells.value, profiles.value, groups.value, subjects.value] =
-      await Promise.all([
-        getAll('/api/workloads/'),
-        getAll('/api/classrooms/'),
-        getAll('/api/bell-schedules/'),
-        getAll('/api/profile/'),
-        getAll('/api/study-groups/'),
-        getAll('/api/subjects/'),
-      ]);
-  } finally {
-    formLoading.value = false;
-  }
+  [workloads.value, classrooms.value, bells.value, profiles.value, groups.value, subjects.value] =
+    await Promise.all([
+      getAll('/api/workloads/'),
+      getAll('/api/classrooms/'),
+      getAll('/api/bell-schedules/'),
+      getAll('/api/profile/'),
+      getAll('/api/study-groups/'),
+      getAll('/api/subjects/'),
+    ]);
   await fetchData(1);
   await fetchStats();
 });
@@ -229,7 +224,7 @@ onBeforeMount(async () => {
     </template>
 
     <template #modals>
-      <EditModal id="editItemModal" title="Редактировать занятие" :loading="formLoading" @save="onUpdate">
+      <EditModal id="editItemModal" title="Редактировать занятие" @save="onUpdate">
         <LessonFormFields
           v-model="itemToEdit"
           :workloads="workloads"
