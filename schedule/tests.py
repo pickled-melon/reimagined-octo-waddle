@@ -636,7 +636,7 @@ class WorkloadViewSetTestCase(BaseTestCase):
         workload = Workload.objects.get()
         assert workload.user == self.user
 
-    def test_list_progress_fields_and_filters(self):
+    def test_list_distributed_lessons_and_filters(self):
         workload = baker.make(
             'schedule.Workload', study_group=self.group, teacher=self.teacher,
             subject=self.subject, hours_count=5,
@@ -655,8 +655,6 @@ class WorkloadViewSetTestCase(BaseTestCase):
         r = self.client.get('/api/workloads/')
         items = {item['id']: item for item in r.json()['results']}
         assert items[workload.id]['distributed_lessons'] == 2
-        assert items[workload.id]['unassigned_hours'] == 3
-        assert items[workload.id]['progress_percent'] == 40.0
 
         r = self.client.get('/api/workloads/', {'subject': other_subject.id})
         data = r.json()

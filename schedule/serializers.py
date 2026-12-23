@@ -267,15 +267,13 @@ class WorkloadSerializer(serializers.ModelSerializer):
     subject_display = serializers.CharField(source='subject.title', read_only=True)
     user_display = serializers.SerializerMethodField()
     distributed_lessons = serializers.SerializerMethodField()
-    unassigned_hours = serializers.SerializerMethodField()
-    progress_percent = serializers.SerializerMethodField()
 
     class Meta:
         model = Workload
         fields = [
             'id', 'hours_count', 'study_group', 'teacher', 'subject',
             'study_group_display', 'teacher_display', 'subject_display',
-            'user', 'user_display', 'distributed_lessons', 'unassigned_hours', 'progress_percent',
+            'user', 'user_display', 'distributed_lessons',
         ]
 
     def get_user_display(self, obj):
@@ -286,16 +284,6 @@ class WorkloadSerializer(serializers.ModelSerializer):
 
     def get_distributed_lessons(self, obj):
         return getattr(obj, 'distributed_lessons', 0)
-
-    def get_unassigned_hours(self, obj):
-        distributed = self.get_distributed_lessons(obj)
-        return max(0, obj.hours_count - distributed)
-
-    def get_progress_percent(self, obj):
-        if not obj.hours_count:
-            return 0
-        distributed = self.get_distributed_lessons(obj)
-        return min(100, round(distributed / obj.hours_count * 100, 1))
 
 
 class LessonSerializer(serializers.ModelSerializer):
